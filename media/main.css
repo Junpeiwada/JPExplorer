@@ -8,24 +8,28 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; display: block; }
 
 header { flex: none; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--line); }
-.search { flex: 1 1 170px; min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 8px; background: var(--soft); }
+.search { flex: 999 1 170px; min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 8px; background: var(--soft); }
 .search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 .search svg { flex: none; opacity: .6; }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
 .search input::placeholder { color: inherit; opacity: .5; }
 #clear { width: 18px; height: 18px; border-radius: 50%; line-height: 16px; background: var(--line); }
-.tools { display: flex; align-items: center; gap: 10px; }
+/* 同じ段では入力欄を優先して広げ、折り返したら段いっぱいにして「表示」を右端へ寄せる */
+.tools { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .segment { display: flex; padding: 2px; border-radius: 8px; background: var(--soft); }
 .segment button { padding: 4px 9px; border-radius: 6px; opacity: .65; }
 .segment button.on { background: var(--line); opacity: 1; }
-#size { width: 76px; accent-color: var(--accent); }
+#size { flex: 1 1 40px; min-width: 0; max-width: 76px; accent-color: var(--accent); }
 #crumbs { flex: 1 0 100%; display: flex; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
 #crumbs button { flex: none; padding: 2px 5px; border-radius: 5px; opacity: .7; }
 #crumbs button:hover { background: var(--soft); }
 #crumbs button:last-child { opacity: 1; font-weight: 600; }
 #crumbs button + button::before { content: "›"; margin-right: 8px; opacity: .5; font-weight: 400; }
 
-#list { flex: 1; min-height: 0; overflow: hidden auto; outline: 0; }
+#body { flex: 1; min-height: 0; display: flex; }
+#list { flex: 1; min-width: 0; min-height: 0; overflow: hidden auto; outline: 0; }
+#list.drop-target { box-shadow: inset 0 0 0 2px var(--accent); }
+#preview { flex: none; width: 42%; max-width: 640px; border-left: 1px solid var(--line); }
 #space { position: relative; }
 .item { position: absolute; top: 0; left: 0; display: flex; align-items: center; cursor: default; }
 .item::before { content: ""; position: absolute; inset: 1px 5px; border-radius: 7px; z-index: -1; }
@@ -51,12 +55,30 @@ mark { background: color-mix(in srgb, #ffcc00 45%, transparent); color: inherit;
 .tree .text { flex: 1; margin: 0 12px 0 7px; }
 .tree .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree .sub { display: none; }
+.tree.detailed .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 15px; opacity: .65; }
 
 .grid .item { flex-direction: column; padding: 7px 6px 0; }
 .grid .arrow { display: none; }
 .grid .text { width: 100%; margin-top: 5px; text-align: center; font-size: 12px; line-height: 15px; }
 .grid .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .grid .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; line-height: 14px; opacity: .6; }
+
+.item[data-git="M"] { --git: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d); }
+.item[data-git="A"] { --git: var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
+.item[data-git="U"] { --git: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991); }
+.item[data-git="D"] { --git: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39); }
+.item[data-git="R"] { --git: var(--vscode-gitDecoration-renamedResourceForeground, #73c991); }
+.item[data-git="C"] { --git: var(--vscode-gitDecoration-conflictingResourceForeground, #e4676b); }
+.item[data-git] .name { color: var(--git); }
+.git { display: none; color: var(--git); font-size: 12px; font-weight: 600; }
+.item[data-git] .git { display: block; flex: none; }
+.git.dot::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.item.dim .git { opacity: .6; }
+.tree .git { min-width: 10px; margin: 0 14px 0 -4px; text-align: center; }
+.tree .git.dot::before { margin: 0 auto; }
+/* アイコン表示では、アイコンの右上に重ねる */
+.grid .git { position: absolute; top: 3px; left: calc(50% + var(--icon) / 2 - 7px); min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--vscode-sideBar-background, Canvas); font-size: 10px; line-height: 14px; text-align: center; }
+.grid .git.dot { padding: 3.5px; min-width: 0; }
 
 .item.editing .name, .item.editing .sub { display: none; }
 .field { width: 100%; height: 22px; padding: 0 4px; border: 1px solid var(--accent); border-radius: 4px; outline: 0; background: var(--vscode-input-background, Field); color: var(--vscode-input-foreground, inherit); font: inherit; }

@@ -123,8 +123,8 @@ def save(filename, title, width, height, body):
         f'<title>{escape(title)}</title>{rect(0, 0, width, height, BG)}{body}</svg>\n', encoding="utf-8")
 
 
-def caption(x, label, title, note):
-    return text(x, 32, label, 17, ACC, bold=True) + text(x + 52, 32, title, 14.5, bold=True) + text(x, 54, note, 12, SUB)
+def caption(x, label, title, note, indent=52):
+    return text(x, 32, label, 17, ACC, bold=True) + text(x + indent, 32, title, 14.5, bold=True) + text(x, 54, note, 12, SUB)
 
 
 W, GAP, TOP, H = 290, 40, 72, 390
@@ -267,7 +267,7 @@ def q8():
     bx, by = X[1] + 14, TOP + 14
     body += rect(bx, by, W - 28, 74, "#23282d", 8, "#4a5158") + rect(bx + 8, by + 8, W - 44, 28, "#101214", 4, ACC)
     body += rect(bx + 14, by + 14, 54, 16, "#365f86", 2) + text(bx + 15, by + 27, "設計メモ.md", 13) + text(bx + 10, by + 57, "新しい名前（Enter で決定、Esc で取り消し）", 11, SUB)
-    items = ["エディタで開く", "既定のアプリで開く", None, "*新しいファイル…", "*新しいフォルダ…", None, "*名前を変更…|F2", "*複製", "*ゴミ箱に入れる|⌘⌫", None,
+    items = ["エディタで開く", "Finder と同じアプリで開く", None, "*新しいファイル…", "*新しいフォルダ…", None, "*名前を変更…|F2", "*複製", "*ゴミ箱に入れる|⌘⌫", None,
              "Finder で表示", "ターミナルで開く", None, "パスをコピー", "相対パスをコピー"]
     mx, my = X[2] + 88, TOP + 104
     height = sum(9 if i is None else 21 for i in items) + 12
@@ -284,6 +284,80 @@ def q8():
     save("Q8_名前の入力.svg", "Q8 名前の入力と右クリックメニュー", X[2] + W + 30, TOP + H + 24, body)
 
 
+def badge(x, y, n, label):
+    return (rect(x, y, 128, 26, "#23282d", 7, "#4a5158") + text(x + 10, y + 17.5, label, 12) + rect(x + 100, y + 4, 20, 18, ACC, 9)
+            + text(x + 110, y + 17, str(n), 11.5, BG, "middle", True))
+
+
+def cursor(x, y):
+    return f'<path d="M{x} {y}l0 16l4 -4l3 7l3 -1.300l-3 -6.500l6 0z" fill="#fff" stroke="#000" stroke-width="1"/>'
+
+
+def q10():
+    body = caption(X[0], "1", "まとめて選ぶ", "⌘+クリックで足し引き、⇧+クリックで範囲", 22)
+    body += caption(X[1], "2", "ツリーでドラッグ", "入る先のフォルダを枠で囲む。個数も出す", 22)
+    body += caption(X[2], "3", "アイコン表示でドラッグ", "同じ動き。上部の道順にも落とせる", 22)
+    picked = (1, 2, 4)
+    for x in X[:2]:
+        head, y = header(x, TOP, W)
+        body += panel(x, TOP, W, H) + head
+        for i in picked:
+            body += rect(x + 5, y + i * 28 + 1, W - 10, 26, SEL, 7)
+        lines = tree(x, y, W, 28, 20, selected=-1)
+        body += lines
+        if x == X[1]:
+            for i in picked:
+                body += f'<rect x="{x + 5}" y="{y + i * 28 + 1}" width="{W - 10}" height="26" rx="7" fill="{PANEL}" opacity=".5"/>'
+            body += f'<rect x="{x + 5}" y="{y + 6 * 28 + 1}" width="{W - 10}" height="26" rx="7" fill="{ACC}" fill-opacity=".16" stroke="{ACC}" stroke-width="2"/>'
+            body += cursor(x + 110, y + 6 * 28 + 12) + badge(x + 128, y + 6 * 28 + 24, 3, "設計メモ.md")
+        else:
+            body += text(x + 12, TOP + H - 14, "3 個を選択中", 11, SUB)
+    x = X[2]
+    head, y = header(x, TOP, W, "grid")
+    cells = grid(x, y + 22, W, 3, 52, 9)
+    cw, ch = W / 3, 88
+    body += panel(x, TOP, W, H) + head + crumbs(x + 12, y + 14, "プロジェクト", "images")
+    body += rect(x + cw + 4, y + 22 + ch + 2, cw - 8, ch - 4, SEL, 8) + cells
+    body += f'<rect x="{x + 4}" y="{y + 24}" width="{cw - 8}" height="{ch - 4}" rx="8" fill="{ACC}" fill-opacity=".16" stroke="{ACC}" stroke-width="2"/>'
+    body += cursor(x + 60, y + 66) + badge(x + 78, y + 78, 2, "夕焼け.jpg")
+    save("Q10_複数選択とドラッグ.svg", "複数選択とドラッグ", X[2] + W + 30, TOP + H + 24, body)
+
+
+def q11():
+    w, h, gap = 250, 330, 24
+    xs = [30 + i * (w + gap) for i in range(4)]
+    body = ""
+    for x, title, note in zip(xs, ("画像", "Markdown・文章", "PDF・動画・HEIC など", "複数選択・フォルダ"),
+                              ("全体が入る大きさ", "Markdown は整えて表示", "Quick Look の1枚絵", "個数と合計の大きさ")):
+        body += text(x, 32, title, 14.5, bold=True) + text(x, 54, note, 12, SUB) + panel(x, TOP, w, h) + rect(x, TOP + h - 82, w, 1, LINE)
+
+    def info(x, title, *lines):
+        out = text(x + 16, TOP + h - 58, title, 13.5, bold=True)
+        for i, line in enumerate(lines):
+            out += text(x + 16, TOP + h - 38 + i * 18, line, 11.5, SUB)
+        return out
+
+    body += thumb(xs[0] + 16, TOP + 50, w - 32, 146, 1) + info(xs[0], "夕焼け.jpg", "6000 × 4000・3.1 MB", "2026/12/20 16:42")
+    x = xs[1] + 16
+    body += text(x, TOP + 36, "設計メモ", 18, bold=True) + rect(x, TOP + 46, w - 32, 1, LINE)
+    for i, line in enumerate(("一覧の入力欄は常に出しておく。", "・ツリーとアイコン表示", "・サムネイル")):
+        body += text(x, TOP + 70 + i * 22, line, 12.5)
+    body += rect(x, TOP + 134, w - 32, 58, SOFT, 6)
+    for i, line in enumerate(("npm install", "npm test")):
+        body += f'<text x="{x + 10}" y="{TOP + 157 + i * 20}" font-size="12" fill="{FG}" font-family="Menlo,monospace">{line}</text>'
+    body += info(xs[1], "設計メモ.md", "4 KB", "2026/12/28 18:20")
+    x = xs[2]
+    body += rect(x + 60, TOP + 22, 130, 182, "#f2f3f4", 3) + rect(x + 74, TOP + 40, 70, 9, "#5a6068", 2)
+    for i in range(6):
+        body += rect(x + 74, TOP + 62 + i * 13, 102 if i % 3 else 88, 5, "#b9bfc6", 2)
+    body += rect(x + 74, TOP + 146, 102, 42, "#8fb4d4", 2) + info(x, "説明書.pdf", "820 KB", "2026/12/27 10:05")
+    x = xs[3]
+    for i, dx in enumerate((40, 62, 84)):
+        body += thumb(x + dx, TOP + 56 + i * 18, 120, 84, i + 2)
+    body += info(x, "3 個を選択中", "合計 8.7 MB")
+    save("Q11_プレビューの中身.svg", "プレビュー欄の中身", xs[3] + w + 30, TOP + h + 24, body)
+
+
 if __name__ == "__main__":
-    for draw in (q1, q2, q3, q4, q5, q6, q7, q8):
+    for draw in (q1, q2, q3, q4, q5, q6, q7, q8, q10, q11):
         draw()

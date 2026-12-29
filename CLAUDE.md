@@ -25,10 +25,20 @@ F5 で試すときも、最初に `npm run build-helper` が要る（無いと�
 
 - `src/extension.ts`: 登録、Webview とのやり取り、ファイルを開く処理、変更の監視
 - `src/fileIndex.ts`: ファイル名の走査と差分更新（VSCode に依存しない）
-- `src/fileOps.ts`: 新規作成・複製と名前の検査（VSCode に依存しない。テストあり）
-- `src/icons.ts`: 補助プログラムの起動と PNG のキャッシュ
-- `helper/main.swift`: macOS のアイコンと Quick Look のサムネイルを PNG にする
+- `src/messages.ts`: 拡張と Webview のやり取りの型（正本）
+- `src/operations.ts`: ファイル操作の実行・記録・取り消し。変更は1本の列で順番に行う
+- `src/fileOps.ts`: 新規作成・複製と、名前や移動の検査（VSCode に依存しない。テストあり）
+- `src/undo.ts`: 取り消しの記録（VSCode に依存しない。テストあり）
+- `src/git.ts`: VSCode の Git 拡張から変更の状態を受け取る
+- `src/details.ts` / `src/preview.ts`: 更新日と大きさ、プレビューの中身を読む
+- `src/helper.ts`: 補助プログラムの起動とやり取り（アイコン・サムネイル・ゴミ箱）
+- `src/icons.ts`: PNG のキャッシュ
+- `helper/main.swift`: macOS のアイコンと Quick Look のサムネイルを PNG にする。ゴミ箱へ入れて、入った先を返す
 - `media/model.js`: 絞り込みと表示行の計算（画面に依存しない。テストあり）
+- `media/selection.js` / `git.js`: 複数選択、フォルダの Git の点の計算（画面に依存しない。テストあり）
+- `media/drag.js` / `display.js` / `preview.js`: ドラッグ、「表示」の設定、プレビュー欄の部品
 - `media/main.js` / `main.css`: 描画と操作。見えている範囲だけ要素を置く
 
 ファイルは「ルート番号/相対パス」のキー（例 `0/src/a.ts`）で受け渡す。一覧全体を Webview に渡し、絞り込みは Webview の中だけで行う。
+
+複数の選択とファイルを変える操作の対象は、画面の一覧に出ているものだけにする（見えないものが一緒に動かないように）。

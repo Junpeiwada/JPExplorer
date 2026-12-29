@@ -1,0 +1,12 @@
+.display-button { flex: none; margin-left: auto; padding: 4px 11px; border-radius: 8px; background: var(--soft); white-space: nowrap; font-size: 12px; }
+.display-button[aria-expanded="true"] { background: var(--line); }
+
+.display-pop { position: fixed; z-index: 1000; min-width: 186px; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow: auto; padding: 8px 0; border: 1px solid var(--vscode-menu-border, var(--line)); border-radius: 8px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background, Canvas)); color: var(--vscode-menu-foreground, var(--vscode-foreground)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, #0005); font-size: 12.5px; white-space: nowrap; }
+.display-pop:focus { outline: 0; }
+.vscode-dark .display-pop, .vscode-high-contrast:not(.vscode-high-contrast-light) .display-pop { color-scheme: dark; }
+.display-group { margin: 0; padding: 0 14px; border: 0; min-width: 0; }
+.display-group + .display-group { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
+.display-group legend { float: left; width: 100%; padding: 0; margin-bottom: 2px; font-size: 11px; opacity: .65; }
+.display-row { clear: both; display: flex; align-items: center; gap: 8px; height: 22px; }
+.display-row input { margin: 0; width: 13px; height: 13px; accent-color: var(--accent); }
+.display-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
