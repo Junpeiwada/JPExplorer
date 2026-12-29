@@ -191,6 +191,99 @@ def q5():
     save("Q5_大きな画面.svg", "Q5 エディタ領域に大きく開いた画面", x2 + w + 30, TOP + h + 24, body)
 
 
+def button(x, y, w, label, on=False):
+    return rect(x, y, w, 28, "#3d444b" if on else SOFT, 8) + text(x + w / 2, y + 18.5, label, 12, FG, "middle")
+
+
+def check(x, y, label, on):
+    out = rect(x, y, 14, 14, ACC if on else "none", 3, ACC if on else SUB)
+    if on:
+        out += f'<path d="M{x + 3} {y + 7}l3 3l5 -6" fill="none" stroke="{BG}" stroke-width="1.8"/>'
+    return out + text(x + 22, y + 11.5, label, 12.5)
+
+
+def radio(x, y, label, on):
+    out = f'<circle cx="{x + 7}" cy="{y + 7}" r="6.5" fill="none" stroke="{ACC if on else SUB}"/>'
+    if on:
+        out += f'<circle cx="{x + 7}" cy="{y + 7}" r="3.5" fill="{ACC}"/>'
+    return out + text(x + 22, y + 11.5, label, 12.5)
+
+
+SUBS = ["3 項目", "昨日 18:20・4 KB", "12/27・820 KB", "2 項目", "12/20・3.1 MB", "12/20・2.8 MB", "14 項目", "今日 9:12・6 KB", "今日 8:40・2 KB"]
+
+
+def q6():
+    h = H + 70
+    body = caption(X[0], "Q6-A", "「表示」ボタンにまとめる", "押したときだけ設定が開く。上部はすっきり")
+    body += caption(X[1], "Q6-B", "上部に並べる", "1回押すだけで変わる。狭いとスライダーが縮む")
+    a, y = header(X[0], TOP, W)
+    body += panel(X[0], TOP, W, h) + a + button(X[0] + W - 68, TOP + 46, 58, "表示 ▾", True) + tree(X[0], y, W, 40, 30, sub=SUBS)
+    mx, my = X[0] + W - 190, TOP + 80
+    body += rect(mx, my, 180, 172, "#23282d", 8, "#4a5158") + text(mx + 14, my + 22, "名前の下に出す", 11, SUB)
+    body += check(mx + 14, my + 32, "更新日", True) + check(mx + 14, my + 54, "大きさ", True) + rect(mx + 10, my + 78, 160, 1, LINE)
+    body += text(mx + 14, my + 97, "並べ替え", 11, SUB) + radio(mx + 14, my + 106, "名前", True)
+    body += radio(mx + 14, my + 127, "更新日（新しい順）", False) + radio(mx + 14, my + 148, "大きさ（大きい順）", False)
+    x = X[1]
+    body += panel(x, TOP, W, h) + search(x + 10, TOP + 10, W - 20) + switch(x + 10, TOP + 46, "tree") + slider(x + 86, TOP + 46, 44)
+    body += button(x + 140, TOP + 46, 64, "日付・量", True) + button(x + 210, TOP + 46, 70, "名前順 ▾")
+    body += rect(x, TOP + 82, W, 1, LINE) + tree(x, TOP + 88, W, 40, 30, sub=SUBS)
+    save("Q6_表示の設定.svg", "Q6 更新日・大きさと並べ替えの設定", X[1] + W + 30, TOP + h + 24, body)
+
+
+GIT = {"docs": "M", "設計メモ.md": "M", "画面図.png": "U", "main.ts": "M"}
+GIT_COLOR = {"M": "#e2c08d", "U": "#73c991"}
+
+
+def q7():
+    body = caption(X[0], "Q7-A", "名前の色と文字", "標準と同じ。M は変更、U は未登録")
+    body += caption(X[1], "Q7-B", "右端の点だけ", "名前の色は変えない。種類は点の色で見分ける")
+    for x, letters in ((X[0], True), (X[1], False)):
+        head, y = header(x, TOP, W)
+        body += panel(x, TOP, W, H) + head + tree(x, y, W, 28, 20)
+        for i, (depth, kind, label, _) in enumerate(TREE):
+            state = GIT.get(label)
+            if not state:
+                continue
+            color, mid = GIT_COLOR[state], y + i * 28 + 14
+            if letters:
+                body += text(x + 10 + depth * 16 + 45, mid + 4.5, label, 13, color)
+            if letters and kind != "d":
+                body += text(x + W - 20, mid + 4.5, state, 12, color, "middle", True)
+            else:
+                body += f'<circle cx="{x + W - 20}" cy="{mid}" r="3.5" fill="{color}"/>'
+    save("Q7_Gitの変更.svg", "Q7 Git の変更の見せ方", X[1] + W + 30, TOP + H + 24, body)
+
+
+def q8():
+    body = caption(X[0], "Q8-A", "一覧の中で入力", "その場で書き換える。標準や Finder と同じ")
+    body += caption(X[1], "Q8-B", "画面上部の入力欄", "VSCode の入力欄が開く。長い名前も全部見える")
+    body += caption(X[2], "共通", "右クリックメニュー", "太字が今回足す項目")
+    for x in X:
+        head, y = header(x, TOP, W)
+        body += panel(x, TOP, W, H) + head + tree(x, y, W, 28, 20)
+    y = TOP + 88 + 28
+    bx = X[0] + 68
+    body += rect(bx, y + 2, W - 80, 24, "#101214", 4, ACC) + rect(bx + 5, y + 6, 54, 16, "#365f86", 2) + text(bx + 6, y + 18.5, "設計メモ.md", 13)
+    bx, by = X[1] + 14, TOP + 14
+    body += rect(bx, by, W - 28, 74, "#23282d", 8, "#4a5158") + rect(bx + 8, by + 8, W - 44, 28, "#101214", 4, ACC)
+    body += rect(bx + 14, by + 14, 54, 16, "#365f86", 2) + text(bx + 15, by + 27, "設計メモ.md", 13) + text(bx + 10, by + 57, "新しい名前（Enter で決定、Esc で取り消し）", 11, SUB)
+    items = ["エディタで開く", "既定のアプリで開く", None, "*新しいファイル…", "*新しいフォルダ…", None, "*名前を変更…|F2", "*複製", "*ゴミ箱に入れる|⌘⌫", None,
+             "Finder で表示", "ターミナルで開く", None, "パスをコピー", "相対パスをコピー"]
+    mx, my = X[2] + 88, TOP + 104
+    height = sum(9 if i is None else 21 for i in items) + 12
+    body += rect(mx, my, 190, height, "#23282d", 8, "#4a5158")
+    yy = my + 6
+    for item in items:
+        if item is None:
+            body += rect(mx + 8, yy + 4, 174, 1, LINE)
+            yy += 9
+            continue
+        label, _, key = item.lstrip("*").partition("|")
+        body += text(mx + 14, yy + 15, label, 12, bold=item.startswith("*")) + text(mx + 178, yy + 15, key, 11, SUB, "end")
+        yy += 21
+    save("Q8_名前の入力.svg", "Q8 名前の入力と右クリックメニュー", X[2] + W + 30, TOP + H + 24, body)
+
+
 if __name__ == "__main__":
-    for draw in (q1, q2, q3, q4, q5):
+    for draw in (q1, q2, q3, q4, q5, q6, q7, q8):
         draw()

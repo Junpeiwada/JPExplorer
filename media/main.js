@@ -1,11 +1,11 @@
 (function () {
   "use strict";
-  const { Model, ranges } = globalThis.JPModel;
+  const { Model, ranges, nameError } = globalThis.JPModel;
   const vscode = acquireVsCodeApi();
   const $ = (id) => document.getElementById(id);
   const list = $("list"), space = $("space"), input = $("filter"), size = $("size"), status = $("status"), crumbs = $("crumbs");
 
-  const SIZES = { tree: { min: 16, max: 40, initial: 20 }, grid: { min: 40, max: 160, initial: 72 } };
+  const SIZES = { tree: { min: 16, max: 40, initial: 20 }, grid: { min: 40, max: 160, initial: 52 } };
   const OVERSCAN_PX = 200;
   const THUMB = /\.(png|jpe?g|gif|webp|heic|heif|avif|tiff?|bmp|svg|psd|ico|arw|dng|cr[23]|nef|raf|mp4|mov|m4v|avi|pdf|pptx?|docx?|xlsx?|key|pages|numbers|stl|obj|usdz)$/i;
 
@@ -24,6 +24,12 @@
   let layout = { cols: 1, w: 0, h: 28 };
   let active;                 // エディタで開いているファイル
   let loaded = false;
+  let editing;                // 名前の入力中 {kind: "rename"|"file"|"dir", key, parent, node}
+  let selectedAtCommit;       // 名前を決定したときに選んでいたもの
+  const field = document.createElement("input");
+  field.className = "field";
+  field.spellcheck = false;
+  field.setAttribute("aria-label", "名前");
   const elements = new Map(); // キー → 画面上の要素（使い回す）
   const images = new Map();   // "icon:…" / "thumb:…" → URI。null は取得できなかった印
   const wanted = new Set();   // 要求済みの画像
@@ -41,6 +47,12 @@
     items = state.mode === "tree"
       ? model.rows(state.expanded, result, toggled)
       : (result ? result.hits : model.children.get(state.cwd) || []).map((node) => ({ node, depth: 0, open: false }));
+    if (editing?.kind === "rename" && !model.nodes.has(editing.key)) editing = undefined;
+    if (editing && editing.kind !== "rename") {
+      // 作る場所のすぐ下に、名前を書くための空の行を出す
+      const at = items.findIndex((it) => it.node.key === editing.parent);
+      items.splice(at + 1, 0, { node: editing.node, depth: at < 0 ? 0 : items[at].depth + 1, open: false });
+    }
     $("clear").hidden = !input.value;
     status.textContent = !loaded ? "読み込み中…"
       : result ? `${result.hits.length.toLocaleString()} 件が一致` : `${model.fileCount.toLocaleString()} ファイル`;
@@ -76,7 +88,12 @@
     const from = Math.max(0, Math.floor((list.scrollTop - OVERSCAN_PX) / h) * cols);
     const to = Math.min(items.length, Math.ceil((list.scrollTop + list.clientHeight + OVERSCAN_PX) / h) * cols);
     const keep = new Set();
-    for (let i = from; i < to; i++) {
+    const indexes = [];
+    for (let i = from; i < to; i++) indexes.push(i);
+    // 入力中の行は、スクロールで外れても消さない（消すと入力が途切れる）
+    const edited = editing ? items.findIndex((it) => it.node.key === editing.key) : -1;
+    if (edited >= 0 && (edited < from || edited >= to)) indexes.push(edited);
+    for (const i of indexes) {
       const key = items[i].node.key;
       keep.add(key);
       let el = elements.get(key);
@@ -100,7 +117,7 @@
     const [arrow, icon, text] = el.children;
     const grid = state.mode === "grid";
     el.dataset.index = i;
-    el.dataset.vscodeContext = JSON.stringify({ webviewSection: "item", jpItem: node.type === "file" ? "file" : "dir", key: node.key });
+    el.dataset.vscodeContext = JSON.stringify({ webviewSection: "item", jpItem: node.type === "file" ? "file" : node.parent === null ? "root" : "dir", key: node.key });
     el.classList.toggle("selected", node.key === state.selected);
     el.classList.toggle("active", node.key === active);
     el.classList.toggle("dim", !grid && !!result && !result.matched.has(node.key));
@@ -111,6 +128,9 @@
     el.style.paddingLeft = grid ? "" : 6 + depth * 16 + "px";
     arrow.className = "arrow" + (node.type === "dir" ? (open ? " open" : " closed") : "");
     highlight(text.firstChild, node);
+    const edit = editing?.key === node.key;
+    el.classList.toggle("editing", edit);
+    if (edit) { if (field.parentNode !== text) text.append(field); } else if (field.parentNode === text) field.remove();
     text.lastChild.textContent = grid && result ? model.label(node.parent) : "";
 
     const img = icon.firstChild;
@@ -264,6 +284,86 @@
     onFilter();
   }
 
+  // ---- 名前の入力（新規作成と名前の変更） ----
+
+  function startEdit(kind, key = state.selected) {
+    finishEdit(false);
+    const node = model.nodes.get(key);
+    if (kind === "rename") {
+      if (!node || node.parent === null) return;
+      editing = { kind, key, parent: node.parent, node };
+      state.selected = key;
+    } else {
+      if (input.value) { input.value = ""; toggled = new Map(); }
+      let parent = state.mode === "grid" ? state.cwd : node ? (node.type === "dir" ? key : node.parent) : model.top;
+      // 複数フォルダのワークスペースの一番上には作れないので、選んでいるフォルダか最初のフォルダにする
+      if (!parent) parent = node?.type === "dir" ? key : "0";
+      if (!model.nodes.has(parent)) return;
+      if (state.mode === "grid") state.cwd = parent;
+      else if (parent !== model.top) for (const k of [parent, ...model.parents(parent)]) state.expanded.add(k);
+      editing = { kind, key: "\0new", parent, node: { key: "\0new", name: "", search: "", type: kind, parent } };
+    }
+    field.value = editing.node.name;
+    refresh();
+    const i = items.findIndex((it) => it.node.key === editing.key);
+    if (i < 0) { editing = undefined; refresh(); return; }
+    scrollTo(i);
+    drawNow();
+    field.focus();
+    const dot = editing.node.type === "file" ? field.value.lastIndexOf(".") : -1;
+    field.setSelectionRange(0, dot > 0 ? dot : field.value.length);
+    checkName();
+    save();
+  }
+
+  function checkName() {
+    const error = nameError(field.value.trim(), model.children.get(editing.parent) || [], editing.node);
+    // 書き始める前から「入力してください」とは言わない
+    const shown = field.value ? error : "";
+    field.classList.toggle("bad", !!shown);
+    status.classList.toggle("bad", !!shown);
+    status.textContent = shown || "Enter で決定、Esc で取り消し";
+    return error;
+  }
+
+  /** 決定できない名前のときは、入力を続けるなら false を返す */
+  function finishEdit(commit, keepIfBad = false) {
+    if (!editing) return true;
+    const { kind, key, parent, node } = editing;
+    const name = field.value.trim();
+    const error = commit ? checkName() : "";
+    if (error && keepIfBad) return false;
+    const focused = document.activeElement === field;
+    editing = undefined;
+    status.classList.remove("bad");
+    if (commit && !error && name !== node.name) {
+      selectedAtCommit = state.selected;
+      vscode.postMessage(kind === "rename" ? { type: "rename", key, name } : { type: "create", parent, name, kind });
+    }
+    refresh();
+    drawNow();
+    if (focused) list.focus();
+    return true;
+  }
+
+  field.addEventListener("input", () => { if (editing) checkName(); });
+  field.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // 日本語の変換中
+    if (e.key === "Enter") finishEdit(true, true);
+    else if (e.key === "Escape") finishEdit(false);
+    else return;
+    e.preventDefault();
+  });
+  field.addEventListener("blur", () => setTimeout(() => {
+    // 別のウィンドウへ移っただけなら、入力を続けられるようにしておく
+    if (document.activeElement !== field) finishEdit(true);
+  }));
+
+  function trash() {
+    const node = model.nodes.get(state.selected);
+    if (node && node.parent !== null) vscode.postMessage({ type: "trash", key: node.key });
+  }
+
   function reveal(key) {
     if (!key || result || !model.nodes.has(key)) return;
     if (state.mode === "tree") for (const k of model.parents(key)) state.expanded.add(k);
@@ -273,6 +373,7 @@
   }
 
   list.addEventListener("click", (e) => {
+    if (e.target === field) return;
     const el = e.target.closest(".item");
     if (!el) return;
     const item = items[Number(el.dataset.index)];
@@ -293,12 +394,15 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.isComposing || e.keyCode === 229) return; // 日本語の変換中
+    if (e.target === field) return;
     const typing = document.activeElement === input;
     if (document.activeElement === size) return;
     const i = indexOfSelected(), item = items[i];
     const grid = state.mode === "grid";
     const move = (d) => select(i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + d)));
     if (e.key === "Escape") clearFilter();
+    else if (e.key === "F2") startEdit("rename");
+    else if (e.metaKey && e.key === "Backspace" && !typing) trash();
     else if (e.metaKey && e.key === "ArrowUp" && grid) goUp();
     else if (e.metaKey || e.ctrlKey) return;
     else if (e.key === "ArrowDown") move(layout.cols);
@@ -340,12 +444,34 @@
         refresh();
         break;
       case "patch":
-        model.patch(m.removed, m.dirs);
-        refresh();
+        patch(m);
+        break;
+      case "renamed": {
+        const moved = (k) => k === m.from ? m.to : k?.startsWith(m.from + "/") ? m.to + k.slice(m.from.length) : k;
+        state.expanded = new Set([...state.expanded].map(moved));
+        toggled = new Map([...toggled].map(([k, open]) => [moved(k), open]));
+        state.selected = moved(state.selected);
+        selectedAtCommit = moved(selectedAtCommit);
+        state.cwd = moved(state.cwd);
+        break;
+      }
+      case "select": {
+        // 決定した後に別のものを選んでいたら、その選択を変えない
+        const changed = selectedAtCommit !== undefined && selectedAtCommit !== state.selected;
+        selectedAtCommit = undefined;
+        if (changed || editing || !model.nodes.has(m.key)) break;
+        state.selected = m.key;
+        reveal(m.key);
+        draw();
+        save();
+        break;
+      }
+      case "edit":
+        startEdit(m.kind, m.key ?? null); // 何もない所の右クリックなら、一番上に作る
         break;
       case "active":
         active = m.key;
-        if (active && active !== state.selected && !result) { state.selected = active; reveal(active); save(); }
+        if (active && active !== state.selected && !result && !editing) { state.selected = active; reveal(active); save(); }
         draw();
         break;
       case "icon":
@@ -371,6 +497,18 @@
         break;
     }
   });
+
+  function patch(m) {
+    const i = indexOfSelected();
+    model.patch(m.removed, m.dirs);
+    refresh();
+    if (editing) checkName();
+    // 選んでいたものが消えたら、同じ位置のものを選ぶ
+    if (i >= 0 && !model.nodes.has(state.selected)) {
+      state.selected = items[Math.min(i, items.length - 1)]?.node.key;
+      save();
+    }
+  }
 
   showMode();
   vscode.postMessage({ type: "ready" });

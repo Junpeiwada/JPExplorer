@@ -155,7 +155,16 @@
     return out;
   }
 
-  const api = { Model, ranges };
+  /** 入力中の名前の問題点。なければ ""。macOS に合わせ、大文字と小文字の違いは同じ名前とみなす */
+  function nameError(name, siblings, self) {
+    if (!name) return "名前を入力してください";
+    if (name === "." || name === ".." || name.includes("/")) return "この名前は使えません（/ は使えません）";
+    if (new TextEncoder().encode(name).length > 255) return "名前が長すぎます";
+    const search = normalize(name);
+    return siblings.some((n) => n !== self && n.search === search) ? "同じ名前のものが既にあります" : "";
+  }
+
+  const api = { Model, ranges, nameError };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.JPModel = api;
 })(globalThis);

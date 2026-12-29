@@ -48,3 +48,14 @@ test("差分の反映で件数と中身が合う", () => {
 test("強調範囲は重なりをまとめる", () => {
   assert.deepEqual(ranges("abcdef", ["bcd", "cde"]), [[1, 5]]);
 });
+
+test("入力中の名前の問題を見つける", () => {
+  const { nameError } = require("../media/model.js");
+  const siblings = [{ search: "readme.md" }, { search: "が.txt" }];
+  assert.equal(nameError("new.md", siblings), "");
+  assert.match(nameError("", siblings), /入力/);
+  assert.match(nameError("a/b", siblings), /使えません/);
+  assert.match(nameError("README.md", siblings), /既に/);
+  assert.match(nameError("か\u3099.txt", siblings), /既に/);
+  assert.equal(nameError("README.md", siblings, siblings[0]), "");
+});

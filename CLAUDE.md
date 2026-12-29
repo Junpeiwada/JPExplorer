@@ -25,6 +25,7 @@ F5 で試すときも、最初に `npm run build-helper` が要る（無いと�
 
 - `src/extension.ts`: 登録、Webview とのやり取り、ファイルを開く処理、変更の監視
 - `src/fileIndex.ts`: ファイル名の走査と差分更新（VSCode に依存しない）
+- `src/fileOps.ts`: 新規作成・複製と名前の検査（VSCode に依存しない。テストあり）
 - `src/icons.ts`: 補助プログラムの起動と PNG のキャッシュ
 - `helper/main.swift`: macOS のアイコンと Quick Look のサムネイルを PNG にする
 - `media/model.js`: 絞り込みと表示行の計算（画面に依存しない。テストあり）

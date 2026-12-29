@@ -2,13 +2,18 @@ import * as crypto from "crypto";
 import * as path from "path";
 import * as vscode from "vscode";
 import { FileIndex } from "./fileIndex";
+import { create, duplicate, isTaken, isValidName } from "./fileOps";
 import { Icons } from "./icons";
 
 type OpenMode = "preview" | "pin" | "text";
+type EditKind = "rename" | "file" | "dir";
 type FromWebview =
   | { type: "ready" }
   | { type: "open"; key: string; mode: OpenMode }
   | { type: "reveal"; key: string }
+  | { type: "create"; parent: string; name: string; kind: "file" | "dir" }
+  | { type: "rename"; key: string; name: string }
+  | { type: "trash"; key: string }
   | { type: "icons"; keys: string[] }
   | { type: "thumbs"; keys: string[] };
 
@@ -96,6 +101,85 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
     for (const d of [...this.watchers, ...this.disposables]) { d.dispose(); }
   }
 
+  /** 名前の入力は一覧の中で行うので、右クリックされた画面に始めてもらう */
+  startEdit(kind: EditKind, item?: { key?: string; jpPlace?: string }): void {
+    const webview = item?.jpPlace === "panel" ? this.panel?.webview : this.view?.webview;
+    void webview?.postMessage({ type: "edit", kind, key: item?.key });
+  }
+
+  async create(webview: vscode.Webview, parent: string, name: string, kind: "file" | "dir"): Promise<void> {
+    const dir = this.pathOf(parent);
+    if (!dir || !isValidName(name)) { return; }
+    const target = path.join(dir, name);
+    await attempt(`「${name}」を作れませんでした`, async () => {
+      await create(target, kind);
+      this.updateDirs([parent]);
+      this.selectLater(webview, `${parent}/${name}`);
+      if (kind === "file") { await openFile(target, "text", webview === this.panel?.webview); }
+    });
+  }
+
+  async rename(webview: vscode.Webview, key: string, name: string): Promise<void> {
+    const source = this.itemPath(key);
+    if (!source || !isValidName(name)) { return; }
+    const target = path.join(path.dirname(source), name);
+    await attempt(`「${path.basename(source)}」の名前を変更できませんでした`, async () => {
+      if (await isTaken(source, target)) { throw new Error("同じ名前のものが既にあります"); }
+      const from = vscode.Uri.file(source), dest = vscode.Uri.file(target);
+      // 開いているエディタや、ほかの拡張による参照の書き換えも追従するよう、VSCode の編集として行う
+      if (source.toLowerCase() === target.toLowerCase()) {
+        // 大文字と小文字だけの変更は、編集として行うと何も起きずに成功扱いになる
+        await vscode.workspace.fs.rename(from, dest, { overwrite: false });
+      } else {
+        const edit = new vscode.WorkspaceEdit();
+        edit.renameFile(from, dest, { overwrite: false });
+        if (!await vscode.workspace.applyEdit(edit)) { throw new Error("VSCode が変更を受け付けませんでした"); }
+      }
+      const parent = parentOf(key), to = `${parent}/${name}`;
+      this.enqueue(async () => this.post({ type: "renamed", from: key, to }));
+      this.updateDirs([parent]);
+      this.selectLater(webview, to);
+    });
+  }
+
+  async duplicate(key: string, place?: string): Promise<void> {
+    const source = this.itemPath(key);
+    if (!source) { return; }
+    await attempt(`「${path.basename(source)}」を複製できませんでした`, async () => {
+      const target = await duplicate(source);
+      const parent = parentOf(key);
+      this.updateDirs([parent]);
+      const webview = place === "panel" ? this.panel?.webview : this.view?.webview;
+      if (webview) { this.selectLater(webview, `${parent}/${path.basename(target)}`); }
+    });
+  }
+
+  async trash(key: string): Promise<void> {
+    const source = this.itemPath(key);
+    if (!source) { return; }
+    const name = path.basename(source), button = "ゴミ箱に入れる";
+    const unsaved = vscode.workspace.textDocuments.some((d) =>
+      d.isDirty && d.uri.scheme === "file" && (d.uri.fsPath === source || d.uri.fsPath.startsWith(source + path.sep)));
+    const answer = await vscode.window.showWarningMessage(`「${name}」をゴミ箱に入れますか？`, {
+      modal: true,
+      detail: (unsaved ? "保存していない変更があります。その変更は失われます。\n" : "") + "Finder のゴミ箱から元に戻せます。",
+    }, button);
+    if (answer !== button) { return; }
+    await attempt(`「${name}」をゴミ箱に入れられませんでした`, async () => {
+      await vscode.workspace.fs.delete(vscode.Uri.file(source), { recursive: true, useTrash: true });
+      this.updateDirs([parentOf(key)]);
+    });
+  }
+
+  /** ワークスペースの一番上のフォルダ自体は、変更の対象にしない */
+  private itemPath(key: unknown): string | undefined {
+    return typeof key === "string" && key.includes("/") ? this.pathOf(key) : undefined;
+  }
+
+  private selectLater(webview: vscode.Webview, key: string): void {
+    this.enqueue(async () => { if (this.ready.has(webview)) { void webview.postMessage({ type: "select", key }); } });
+  }
+
   private enqueue(job: () => Promise<void>): void {
     this.queue = this.queue.then(job).catch((e) => console.error("[JP Explorer]", e));
   }
@@ -105,7 +189,7 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
     webview.options = { enableScripts: true, localResourceRoots: [media, vscode.Uri.file(this.icons.cacheDir)] };
     webview.onDidReceiveMessage((m: FromWebview) => this.onMessage(webview, m));
     this.webviews.add(webview);
-    webview.html = html(webview, media);
+    webview.html = html(webview, media, webview === this.view?.webview ? "view" : "panel");
     if (!this.started) { this.started = true; this.reload(); }
   }
 
@@ -138,6 +222,15 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
         if (file) { void vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file)); }
         break;
       }
+      case "create":
+        void this.create(webview, m.parent, m.name, m.kind);
+        break;
+      case "rename":
+        void this.rename(webview, m.key, m.name);
+        break;
+      case "trash":
+        void this.trash(m.key);
+        break;
       case "icons":
         for (const key of m.keys) {
           void this.icons.icon(key).then((f) => this.postImage(webview, "icon", key, f));
@@ -197,14 +290,27 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
 
   private flush(): void {
     this.timer = undefined;
+    const dirs = [...this.changed];
+    this.changed.clear();
+    this.updateDirs(dirs);
+  }
+
+  private updateDirs(dirs: string[]): void {
+    if (!dirs.length) { return; }
     this.enqueue(async () => {
-      const dirs = [...this.changed];
-      this.changed.clear();
-      if (!dirs.length) { return; }
       const patch = await this.index.update(dirs);
       if (!patch) { this.reload(); return; }
       if (patch.dirs.length) { this.post({ type: "patch", ...patch }); }
     });
+  }
+}
+
+const parentOf = (key: string) => key.slice(0, key.lastIndexOf("/"));
+
+async function attempt(failure: string, run: () => Promise<void>): Promise<void> {
+  try { await run(); } catch (e) {
+    const reason = (e as NodeJS.ErrnoException)?.code === "EEXIST" ? "同じ名前のものが既にあります" : e instanceof Error ? e.message : String(e);
+    void vscode.window.showErrorMessage(`${failure}（${reason}）`);
   }
 }
 
@@ -240,14 +346,14 @@ async function openFile(file: string, mode: OpenMode, beside: boolean): Promise<
   }
 }
 
-function html(webview: vscode.Webview, media: vscode.Uri): string {
+function html(webview: vscode.Webview, media: vscode.Uri, place: "view" | "panel"): string {
   const nonce = crypto.randomBytes(16).toString("hex");
   const uri = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(media, name));
   return /* html */ `<!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <link rel="stylesheet" href="${uri("main.css")}"></head>
-<body data-vscode-context='{"preventDefaultContextMenuItems": true}'>
+<body data-vscode-context='{"preventDefaultContextMenuItems": true, "jpPlace": "${place}"}'>
 <header>
   <div class="search">
     <svg viewBox="0 0 16 16"><circle cx="6.500" cy="6.500" r="4.500"/><path d="M10 10l4 4"/></svg>
@@ -263,7 +369,7 @@ function html(webview: vscode.Webview, media: vscode.Uri): string {
   </div>
   <nav id="crumbs" hidden></nav>
 </header>
-<main id="list" tabindex="0"><div id="space"></div></main>
+<main id="list" tabindex="0" data-vscode-context='{"jpArea": true}'><div id="space"></div></main>
 <footer id="status">読み込み中…</footer>
 <script nonce="${nonce}" src="${uri("model.js")}"></script>
 <script nonce="${nonce}" src="${uri("main.js")}"></script>
@@ -272,10 +378,10 @@ function html(webview: vscode.Webview, media: vscode.Uri): string {
 
 export function activate(context: vscode.ExtensionContext): void {
   const explorer = new Explorer(context);
-  const onItem = (id: string, run: (file: string, key: string) => unknown) =>
-    vscode.commands.registerCommand(id, (item?: { key?: string }) => {
+  const onItem = (id: string, run: (file: string, key: string, place?: string) => unknown) =>
+    vscode.commands.registerCommand(id, (item?: { key?: string; jpPlace?: string }) => {
       const file = explorer.pathOf(item?.key);
-      if (file) { return run(file, item!.key!); }
+      if (file) { return run(file, item!.key!, item!.jpPlace); }
     });
   context.subscriptions.push(
     explorer,
@@ -284,6 +390,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("jpexplorer.openPanel", () => explorer.openPanel()),
     vscode.commands.registerCommand("jpexplorer.refresh", () => explorer.reload()),
     vscode.commands.registerCommand("jpexplorer.collapseAll", () => explorer.post({ type: "collapseAll" })),
+    vscode.commands.registerCommand("jpexplorer.newFile", (item) => explorer.startEdit("file", item)),
+    vscode.commands.registerCommand("jpexplorer.newFolder", (item) => explorer.startEdit("dir", item)),
+    vscode.commands.registerCommand("jpexplorer.rename", (item) => explorer.startEdit("rename", item)),
+    onItem("jpexplorer.duplicate", (_, key, place) => explorer.duplicate(key, place)),
+    onItem("jpexplorer.trash", (_, key) => explorer.trash(key)),
     onItem("jpexplorer.openText", (f) => openFile(f, "text", false)),
     onItem("jpexplorer.openDefaultApp", (f) => vscode.env.openExternal(vscode.Uri.file(f))),
     onItem("jpexplorer.revealFinder", (f) => vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(f))),
