@@ -1,0 +1,196 @@
+"""UI提案.md の図（SVG）を作る。使い方: python3 Documents/tools/gen_ui.py"""
+from html import escape
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent.parent / "images"
+BG, PANEL, FG, SUB, LINE, SOFT, ACC, SEL = "#101214", "#191c1f", "#e4e6e8", "#949ba3", "#33383d", "#272b30", "#79add6", "#2b3f52"
+THUMBS = ["#c86b3c", "#5a6fd0", "#3d9a83", "#a45bb5", "#c9a23b", "#b8474f"]
+
+
+def rect(x, y, w, h, fill, r=0, stroke="none"):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{stroke}"/>'
+
+
+def text(x, y, s, size=13, fill=FG, anchor="start", bold=False):
+    return f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" text-anchor="{anchor}" font-weight="{600 if bold else 400}">{escape(s)}</text>'
+
+
+def folder(x, y, s):
+    return rect(x, y + s * .14, s * .45, s * .3, "#5fa3d8", s * .07) + rect(x, y + s * .24, s, s * .62, "#7dbdec", s * .08)
+
+
+def doc(x, y, s, color="#8fb4d4"):
+    return rect(x + s * .14, y + s * .04, s * .72, s * .92, "#f2f3f4", s * .07) + rect(x + s * .3, y + s * .42, s * .4, s * .3, color, s * .05)
+
+
+def thumb(x, y, w, h, i):
+    c = THUMBS[i % len(THUMBS)]
+    return (rect(x, y, w, h, c, 4) + f'<circle cx="{x + w * .7}" cy="{y + h * .3}" r="{min(w, h) * .12}" fill="#fff" opacity=".7"/>'
+            f'<path d="M{x} {y + h}L{x + w * .35} {y + h * .5}L{x + w * .6} {y + h * .8}L{x + w * .75} {y + h * .65}L{x + w} {y + h}z" fill="#000" opacity=".28"/>')
+
+
+def search(x, y, w, value=""):
+    out = rect(x, y, w, 28, SOFT, 8, ACC if value else "none")
+    out += f'<circle cx="{x + 14}" cy="{y + 13}" r="4.5" fill="none" stroke="{SUB}" stroke-width="1.4"/><path d="M{x + 17.5} {y + 16.5}l3.5 3.5" stroke="{SUB}" stroke-width="1.4"/>'
+    return out + text(x + 28, y + 19, value or "ファイル名で絞り込む"[: 10 if w > 180 else 7], 13, FG if value else SUB)
+
+
+def switch(x, y, on):
+    out = rect(x, y, 66, 28, SOFT, 8) + rect(x + (2 if on == "tree" else 34), y + 2, 30, 24, "#3d444b", 6)
+    out += f'<path d="M{x + 10} {y + 10}h14M{x + 13} {y + 14}h11M{x + 13} {y + 18}h11" stroke="{FG}" stroke-width="1.4"/>'
+    for dx, dy in ((42, 8), (50, 8), (42, 16), (50, 16)):
+        out += f'<rect x="{x + dx}" y="{y + dy}" width="5" height="5" fill="none" stroke="{FG}" stroke-width="1.2"/>'
+    return out
+
+
+def slider(x, y, w=74):
+    return rect(x, y + 12, w, 4, "#596068", 2) + f'<circle cx="{x + w * .3}" cy="{y + 14}" r="7" fill="{ACC}"/>'
+
+
+def panel(x, y, w, h):
+    return rect(x, y, w, h, PANEL, 8, LINE)
+
+
+def header(x, y, w, mode="tree", value=""):
+    """今の試作と同じ2段の上部。次に描ける y を返す"""
+    out = search(x + 10, y + 10, w - 20, value) + switch(x + 10, y + 46, mode) + slider(x + 90, y + 46)
+    return out + rect(x, y + 82, w, 1, LINE), y + 88
+
+
+def name(x, y, label, hit="", size=13, fill=FG):
+    out = ""
+    if hit and hit in label:
+        before = label[: label.index(hit)]
+        out += f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}">{escape(before)}<tspan fill="#ffd34d" font-weight="600">{escape(hit)}</tspan>{escape(label[len(before) + len(hit):])}</text>'
+        return out
+    return text(x, y, label, size, fill)
+
+
+TREE = [(0, "d", "docs", True), (1, "f", "設計メモ.md", 0), (1, "i", "画面図.png", 0), (0, "d", "images", True),
+        (1, "i", "夕焼け.jpg", 1), (1, "i", "山頂.jpg", 2), (0, "d", "src", False), (0, "f", "main.ts", 0), (0, "f", "README.md", 0)]
+
+
+def tree(x, y, w, row, icon, rows=TREE, selected=1, hit="", sub=None):
+    out = ""
+    for i, (depth, kind, label, extra) in enumerate(rows):
+        yy, xx = y + i * row, x + 10 + depth * 16
+        if i == selected:
+            out += rect(x + 5, yy + 1, w - 10, row - 2, SEL, 7)
+        mid = yy + row / 2
+        if kind == "d":
+            out += f'<path d="M{xx + 3} {mid - 2}l4 4l4 -4" fill="none" stroke="{SUB}" stroke-width="1.5"/>' if extra else f'<path d="M{xx + 5} {mid - 4}l4 4l-4 4" fill="none" stroke="{SUB}" stroke-width="1.5"/>'
+        ix, iy = xx + 18, mid - icon / 2
+        out += folder(ix, iy, icon) if kind == "d" else thumb(ix, iy + icon * .1, icon, icon * .8, extra) if kind == "i" else doc(ix, iy, icon)
+        tx = ix + icon + 7
+        dim = SUB if hit and hit not in label else FG
+        if sub:
+            out += name(tx, mid - 2, label, hit, 13, dim) + text(tx, mid + 13, sub[i], 10.5, SUB)
+        else:
+            out += name(tx, mid + 4.5, label, hit, 13 if row > 24 else 12.5, dim)
+    return out
+
+
+GRID = [("d", "旅行", 0), ("d", "資料", 0), ("i", "夕焼け.jpg", 1), ("i", "山頂.jpg", 2), ("i", "湖.jpg", 3), ("i", "花.jpg", 4),
+        ("i", "街.jpg", 5), ("f", "メモ.md", 0), ("i", "駅.jpg", 0), ("i", "橋.jpg", 1), ("i", "空.jpg", 2), ("i", "海.jpg", 3)]
+
+
+def grid(x, y, w, cols, icon, count, wide=False):
+    out, cw, ch = "", w / cols, icon * (.66 if wide else 1) + 36
+    entries = GRID[2:] if wide else GRID
+    for i, (kind, label, extra) in enumerate(entries[:count]):
+        cx, cy = x + (i % cols) * cw, y + (i // cols) * ch
+        ih = icon * (.66 if wide else .8)
+        if label == "夕焼け.jpg":
+            out += rect(cx + 4, cy + 2, cw - 8, ch - 4, SEL, 8)
+        ix = cx + (cw - icon) / 2
+        if kind == "i":
+            out += thumb(ix, cy + 8, icon, ih, extra)
+        else:
+            s = min(icon, ih * 1.15)
+            out += (folder if kind == "d" else doc)(cx + (cw - s) / 2, cy + 8, s)
+        out += text(cx + cw / 2, cy + ih + 25, label, 11.5, FG, "middle")
+    return out
+
+
+def crumbs(x, y, *parts):
+    return text(x, y, "  ›  ".join(parts), 12, FG)
+
+
+def save(filename, title, width, height, body):
+    OUT.mkdir(exist_ok=True)
+    (OUT / filename).write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" font-family="-apple-system,Hiragino Sans,Noto Sans JP,sans-serif">'
+        f'<title>{escape(title)}</title>{rect(0, 0, width, height, BG)}{body}</svg>\n', encoding="utf-8")
+
+
+def caption(x, label, title, note):
+    return text(x, 32, label, 17, ACC, bold=True) + text(x + 52, 32, title, 14.5, bold=True) + text(x, 54, note, 12, SUB)
+
+
+W, GAP, TOP, H = 290, 40, 72, 390
+X = [30 + i * (W + GAP) for i in range(3)]
+
+
+def q1():
+    a, y = header(X[0], TOP, W)
+    b = search(X[1] + 10, TOP + 10, W - 96, "") + switch(X[1] + W - 76, TOP + 10, "tree") + rect(X[1], TOP + 46, W, 1, LINE)
+    body = caption(X[0], "Q1-A", "2段（今の試作）", "入力欄が広い。大きさをその場で変えられる")
+    body += caption(X[1], "Q1-B", "1段", "一覧が1行分増える。大きさは ⌘+ / ⌘− で変える")
+    body += panel(X[0], TOP, W, H) + a + tree(X[0], y, W, 28, 20) + panel(X[1], TOP, W, H) + b + tree(X[1], TOP + 52, W, 28, 20)
+    save("Q1_上部の配置.svg", "Q1 上部の配置", X[1] + W + 30, TOP + H + 24, body)
+
+
+def q2():
+    body = ""
+    subs = ["3 項目", "昨日 18:20・4 KB", "12/27・820 KB", "2 項目", "12/20・3.1 MB", "12/20・2.8 MB", "14 項目", "今日 9:12・6 KB", "今日 8:40・2 KB"]
+    for x, label, title, note, row, icon, sub in (
+        (X[0], "Q2-A", "ゆったり（今の試作）", "行 28px・アイコン 20px", 28, 20, None),
+        (X[1], "Q2-B", "詰める", "行 22px・アイコン 16px。標準とほぼ同じ密度", 22, 16, None),
+        (X[2], "Q2-C", "2行", "行 40px・アイコン 30px。日付と大きさが見える", 40, 30, subs)):
+        head, y = header(x, TOP, W)
+        body += caption(x, label, title, note) + panel(x, TOP, W, H + 70) + head + tree(x, y, W, row, icon, sub=sub)
+    save("Q2_ツリーの行.svg", "Q2 ツリーの行の見せ方", X[2] + W + 30, TOP + H + 94, body)
+
+
+def q3():
+    body = ""
+    for x, label, title, note, cols, icon, count, wide in (
+        (X[0], "Q3-A", "2列（今の試作）", "アイコン 72px。名前も読みやすい", 2, 72, 6, False),
+        (X[1], "Q3-B", "3列", "アイコン 52px。多く見えるが長い名前は切れる", 3, 52, 12, False),
+        (X[2], "Q3-C", "1列の大きな写真", "写真選び向き。文書だけのフォルダでは間延びする", 1, 236, 5, True)):
+        head, y = header(x, TOP, W, "grid")
+        clip = f"c{cols}"
+        body += caption(x, label, title, note) + panel(x, TOP, W, H + 40) + head + crumbs(x + 12, y + 14, "プロジェクト", "images")
+        body += f'<clipPath id="{clip}"><rect x="{x}" y="{y + 22}" width="{W}" height="{H + 40 - 111}"/></clipPath><g clip-path="url(#{clip})">{grid(x, y + 22, W, cols, icon, count, wide)}</g>'
+    save("Q3_アイコン表示.svg", "Q3 アイコン表示の並べ方", X[2] + W + 30, TOP + H + 64, body)
+
+
+def q4():
+    rows_a = [(0, "d", "docs", True), (1, "d", "画面", True), (2, "i", "山の一覧.png", 0), (0, "d", "images", True), (1, "i", "山頂.jpg", 2), (1, "i", "山道.jpg", 4), (0, "f", "山メモ.md", 0)]
+    rows_b = [(0, "f", "山メモ.md", 0), (0, "i", "山頂.jpg", 2), (0, "i", "山道.jpg", 4), (0, "i", "山の一覧.png", 0)]
+    a, y = header(X[0], TOP, W, value="山")
+    b, _ = header(X[1], TOP, W, value="山")
+    body = caption(X[0], "Q4-A", "ツリーのまま（今の試作）", "どこにあるかが分かる。親フォルダは薄く残す")
+    body += caption(X[1], "Q4-B", "平らな一覧", "一致の良い順。同じ高さに多く並び、場所は小さく出す")
+    body += panel(X[0], TOP, W, 330) + a + tree(X[0], y, W, 28, 20, rows_a, 6, "山")
+    body += panel(X[1], TOP, W, 330) + b + tree(X[1], y, W, 40, 30, rows_b, 0, "山", ["（一番上）", "images", "images", "docs/画面"])
+    save("Q4_絞り込み結果.svg", "Q4 ツリーで絞り込んだときの結果", X[1] + W + 30, TOP + 354, body)
+
+
+def q5():
+    w, h, x2 = 560, 380, 630
+    body = caption(30, "Q5-A", "一覧だけ（今の試作）", "一度に多く見える。ファイルは隣のエディタに開く")
+    body += caption(x2, "Q5-B", "一覧＋プレビュー", "選ぶだけで右に大きく出る。Finder のギャラリー表示に近い")
+    for x, inner in ((30, w), (x2, 300)):
+        body += panel(x, TOP, w, h) + search(x + 10, TOP + 10, 300) + switch(x + 322, TOP + 10, "grid") + slider(x + 402, TOP + 10) + rect(x, TOP + 48, w, 1, LINE)
+        body += crumbs(x + 12, TOP + 68, "プロジェクト", "images") + grid(x, TOP + 80, inner, 5 if inner == w else 3, 72 if inner == w else 60, 10 if inner == w else 9)
+    px = x2 + 300
+    body += rect(px, TOP + 48, 1, h - 48, LINE) + thumb(px + 18, TOP + 74, 224, 150, 1) + text(px + 18, TOP + 254, "夕焼け.jpg", 14, bold=True)
+    for i, line in enumerate(("6000 × 4000", "3.1 MB", "2026/12/20 16:42")):
+        body += text(px + 18, TOP + 278 + i * 20, line, 12, SUB)
+    save("Q5_大きな画面.svg", "Q5 エディタ領域に大きく開いた画面", x2 + w + 30, TOP + h + 24, body)
+
+
+if __name__ == "__main__":
+    for draw in (q1, q2, q3, q4, q5):
+        draw()

@@ -1,0 +1,12 @@
+.vscode/**
+src/**
+helper/**
+test/**
+tsconfig.json
+.gitignore
+**/*.map
+node_modules/**
+*.vsix
+_temp/**
+Documents/**
+CLAUDE.md
