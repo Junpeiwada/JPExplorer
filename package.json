@@ -385,7 +385,8 @@
     "publish": "npm run publish:mac && npm run publish:windows",
     "publish:mac": "vsce publish --target darwin-arm64 darwin-x64",
     "publish:windows": "{ cat .vscodeignore; echo 'bin/**'; } > node_modules/.windows-ignore && vsce publish --target win32-x64 win32-arm64 --ignoreFile node_modules/.windows-ignore",
-    "install-local": "npm run package && \"$(command -v code || echo '/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code')\" --install-extension jpexplorer-$npm_package_version.vsix --force && echo \"✅ インストール完了。Developer: Reload Window で有効になります。\""
+    "try": "npm run vscode:prepublish && sh scripts/code.sh try",
+    "install-store": "sh scripts/code.sh store"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",

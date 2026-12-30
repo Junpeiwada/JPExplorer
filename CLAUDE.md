@@ -15,8 +15,11 @@ JP Explorer: VSCode 標準エクスプローラーの代わりに使う自作拡
 npm install
 npm test               # コンパイルとテスト
 npm run build-helper   # アイコン取得の補助プログラム（要 Xcode Command Line Tools）
-npm run install-local  # VSIX を作って手元の VSCode に入れる
+npm run try            # 開発中の版を、普段と別の VSCode で開く（-- <フォルダ> で開く場所を指定）
+npm run install-store  # 普段の VSCode をストア版に入れ直す
 ```
+
+普段の VSCode に手元の VSIX を入れない。その版に固定され、ストアからの自動更新が止まる（ストア版の上書きでは直らず、`npm run install-store` で戻す）。版を指定した導入（`@0.2.4` など）も同じ。
 
 F5 で試すときも、最初に `npm run build-helper` が要る（無いと簡易アイコンになる）。
 
