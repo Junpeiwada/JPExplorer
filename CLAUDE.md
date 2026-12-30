@@ -33,10 +33,12 @@ F5 で試すときも、最初に `npm run build-helper` が要る（無いと�
 - `src/details.ts` / `src/preview.ts`: 更新日と大きさ、プレビューの中身を読む
 - `src/helper.ts`: 補助プログラムの起動とやり取り（アイコン・サムネイル・ゴミ箱）
 - `src/platform.ts`: OS の判定。Webview には `data-platform` で渡す
-- `src/icons.ts`: PNG のキャッシュ
+- `src/icons.ts`: PNG のキャッシュ。macOS 以外では内蔵の絵を返す
+- `src/iconKinds.ts`: 拡張子と内蔵の絵（`media/icons/`）の対応。絵は `python3 helper/icons.py` で描き直す
 - `helper/main.swift`: macOS のアイコンと Quick Look のサムネイルを PNG にする。ゴミ箱へ入れて、入った先を返す
 - `media/model.js`: 絞り込みと表示行の計算（画面に依存しない。テストあり）
 - `media/selection.js` / `git.js`: 複数選択、フォルダの Git の点の計算（画面に依存しない。テストあり）
+- `media/keys.js`: 一覧のキーと操作の対応（画面に依存しない。テストあり）。キー操作を変えるときはここと `test/keys.test.js`
 - `media/drag.js` / `display.js` / `preview.js`: ドラッグ、「表示」の設定、プレビュー欄の部品
 - `media/main.js` / `main.css`: 描画と操作。見えている範囲だけ要素を置く
 

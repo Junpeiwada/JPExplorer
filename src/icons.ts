@@ -2,20 +2,22 @@ import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import { Helper } from "./helper";
+import { iconKind } from "./iconKinds";
 
 const KEEP_DAYS = 30;
 
-/** 補助プログラムに頼んで、macOS のアイコンとサムネイルを PNG で用意する */
+/** 補助プログラムに頼んで、macOS のアイコンとサムネイルを PNG で用意する。builtinDir があれば、代わりにその中の絵を使う */
 export class Icons {
   private readonly icons = new Map<string, Promise<string | undefined>>();
 
-  constructor(private readonly helper: Helper, readonly cacheDir: string) {
+  constructor(private readonly helper: Helper, readonly cacheDir: string, private readonly builtinDir?: string) {
     fs.mkdirSync(cacheDir, { recursive: true });
     void this.removeOld();
   }
 
   /** key は "dir" か "ext:拡張子" */
   icon(key: string): Promise<string | undefined> {
+    if (this.builtinDir) { return Promise.resolve(path.join(this.builtinDir, `${iconKind(key)}.svg`)); }
     let p = this.icons.get(key);
     if (!p) {
       const dir = key === "dir";

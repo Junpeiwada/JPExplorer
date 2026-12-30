@@ -2,7 +2,7 @@
   "name": "jpexplorer",
   "displayName": "JP Explorer",
   "description": "常設のファイル名フィルターと Finder 風のアイコン表示を備えた、macOS / Windows 用のエクスプローラー。Git の色分け、ドラッグ移動、Cmd+Z での取り消し、プレビューつき。",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "publisher": "junpeiwada",
   "icon": "images/icon.png",
   "private": true,

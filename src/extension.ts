@@ -5,7 +5,7 @@ import { readDetails } from "./details";
 import { FileIndex } from "./fileIndex";
 import { GitStatus } from "./git";
 import { Helper } from "./helper";
-import { platform } from "./platform";
+import { isMac, platform } from "./platform";
 import { Icons } from "./icons";
 import type { EditKind, FromWebview, GitLetter, OpenMode, PreviewData, PreviewInfo, ToWebview } from "./messages";
 import { listedPath, Operations } from "./operations";
@@ -50,7 +50,8 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.helper = new Helper(context.asAbsolutePath("bin/iconhelper"));
-    this.icons = new Icons(this.helper, vscode.Uri.joinPath(context.globalStorageUri, "icons").fsPath);
+    this.icons = new Icons(this.helper, vscode.Uri.joinPath(context.globalStorageUri, "icons").fsPath,
+      isMac ? undefined : context.asAbsolutePath("media/icons"));
     this.git = new GitStatus(() => this.postGit([...this.ready]));
     this.operations = new Operations(this.helper, {
       index: () => this.index,
@@ -478,7 +479,7 @@ ${["main", "display", "preview", "drag"].map((n) => `<link rel="stylesheet" href
 </header>
 <div id="body"><main id="list" tabindex="0" data-vscode-context='{"jpArea": true}'><div id="space"></div></main><aside id="preview" hidden></aside></div>
 <footer id="status">読み込み中…</footer>
-${["model", "selection", "git", "drag", "display", "preview", "main"].map((n) => `<script nonce="${nonce}" src="${uri(`${n}.js`)}"></script>`).join("\n")}
+${["model", "selection", "keys", "git", "drag", "display", "preview", "main"].map((n) => `<script nonce="${nonce}" src="${uri(`${n}.js`)}"></script>`).join("\n")}
 </body></html>`;
 }
 

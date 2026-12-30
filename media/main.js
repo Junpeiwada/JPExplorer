@@ -2,6 +2,7 @@
   "use strict";
   const { Model, ranges, nameError, formatDate, formatSize } = globalThis.JPModel;
   const { Selection } = globalThis.JPSelection;
+  const { keyAction } = globalThis.JPKeys;
   const vscode = acquireVsCodeApi();
   const $ = (id) => document.getElementById(id);
   const list = $("list"), space = $("space"), input = $("filter"), size = $("size"), status = $("status"), crumbs = $("crumbs"), pane = $("preview");
@@ -15,10 +16,6 @@
   const platform = document.body.dataset.platform, mac = platform === "mac";
   // 操作に使う修飾キー。macOS は Cmd、ほかは Ctrl（macOS の Ctrl+クリックは右クリックになる）
   const mod = (e) => mac ? e.metaKey : e.ctrlKey;
-  const plain = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
-  // Windows の Shift+Delete は「完全に削除」の意味なので、受け付けない
-  const isTrashKey = (e) => mac ? e.metaKey && e.key === "Backspace" : e.key === "Delete" && plain(e);
-  const isUpKey = (e) => e.key === "ArrowUp" && (mac ? e.metaKey : e.altKey && !e.ctrlKey && !e.metaKey);
   const THUMB = /\.(png|jpe?g|gif|webp|heic|heif|avif|tiff?|bmp|svg|psd|ico|arw|dng|cr[23]|nef|raf|mp4|mov|m4v|avi|pdf|pptx?|docx?|xlsx?|key|pages|numbers|stl|obj|usdz)$/i;
 
   const model = new Model();
@@ -683,27 +680,29 @@
     const i = indexOfSelected(), item = items[i];
     const grid = state.mode === "grid";
     const move = (d) => e.shiftKey ? extend(d) : select(i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + d)));
-    // 小窓やドラッグを Esc で閉じて押し続けても、絞り込みまで消さない
-    if (e.key === "Escape") { if (!e.repeat) clearFilter(); }
-    else if (e.key === "F2") { if (!busy && sel.keys.size === 1 && shownKeys().has(sel.focus)) startEdit("rename"); }
-    else if (isTrashKey(e) && !typing) { if (!busy && !e.repeat) trash(); }
-    else if (isUpKey(e) && grid) goUp();
-    else if (e.metaKey || e.ctrlKey) return;
-    else if (e.key === "ArrowDown") move(layout.cols);
-    else if (e.key === "ArrowUp") move(-layout.cols);
-    else if (e.key === "Enter") { if (e.target.tagName === "BUTTON") return; if (item) activate(item, e.altKey ? "text" : "pin"); }
-    else if (typing) return;
-    else if (e.key === "ArrowRight") {
-      if (grid) move(1);
-      else if (item?.node.type === "dir") { if (item.open) move(1); else toggle(item); }
-    } else if (e.key === "ArrowLeft") {
-      if (grid) move(-1);
-      else if (item?.open) toggle(item);
-      else if (item) { const p = items.findIndex((it) => it.node.key === item.node.parent); if (p >= 0) select(p); }
-    } else if (e.key === " ") { if (e.target.tagName === "BUTTON") return; if (!big && item?.node.type === "file") activate(item, "preview"); }
-    else if (e.key === "Backspace" && grid) goUp();
-    else if (e.key.length === 1 && !e.altKey) { input.focus(); return; } // 打った文字はそのまま入力欄に入る
-    else return;
+    const dir = item?.node.type === "dir";
+    // キーと操作の対応は keys.js で決める
+    switch (keyAction(e, { mac, big, grid, typing, busy, button: e.target.tagName === "BUTTON" })) {
+      case "none": break;
+      case "clearFilter": clearFilter(); break;
+      case "rename": if (sel.keys.size === 1 && shownKeys().has(sel.focus)) startEdit("rename"); break;
+      case "trash": trash(); break;
+      case "goUp": goUp(); break;
+      case "down": move(layout.cols); break;
+      case "up": move(-layout.cols); break;
+      case "next": move(1); break;
+      case "previous": move(-1); break;
+      case "expand": if (dir) { if (item.open) move(1); else toggle(item); } break;
+      case "collapse":
+        if (item?.open) toggle(item);
+        else if (item) { const p = items.findIndex((it) => it.node.key === item.node.parent); if (p >= 0) select(p); }
+        break;
+      case "openText": if (item) activate(item, "text"); break;
+      case "openPin": if (item) activate(item, "pin"); break;
+      case "openPreview": if (item) activate(item, "preview"); break;
+      case "type": input.focus(); return; // 打った文字はそのまま入力欄に入る
+      default: return;
+    }
     e.preventDefault();
   });
 
