@@ -2,7 +2,7 @@
   "name": "jpexplorer",
   "displayName": "JP Explorer",
   "description": "常設のファイル名フィルターと Finder 風のアイコン表示を備えた、macOS / Windows 用のエクスプローラー。Git の色分け、ドラッグ移動、Cmd+Z での取り消し、プレビューつき。",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "publisher": "junpeiwada",
   "icon": "images/icon.png",
   "private": true,
@@ -92,6 +92,16 @@
         "category": "JP Explorer"
       },
       {
+        "command": "jpexplorer.openVidspire",
+        "title": "Vidspire で開く",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.openImagespire",
+        "title": "Imagespire で開く",
+        "category": "JP Explorer"
+      },
+      {
         "command": "jpexplorer.newFile",
         "title": "新しいファイル…",
         "category": "JP Explorer"
@@ -154,7 +164,25 @@
         "mac": "cmd+alt+e"
       }
     ],
+    "submenus": [
+      {
+        "id": "jpexplorer.folderApps",
+        "label": "アプリで開く"
+      }
+    ],
     "menus": {
+      "jpexplorer.folderApps": [
+        {
+          "command": "jpexplorer.openVidspire",
+          "when": "jpexplorer.hasVidspire",
+          "group": "1_apps@1"
+        },
+        {
+          "command": "jpexplorer.openImagespire",
+          "when": "jpexplorer.hasImagespire",
+          "group": "1_apps@2"
+        }
+      ],
       "view/title": [
         {
           "command": "jpexplorer.openPanel",
@@ -173,6 +201,11 @@
         }
       ],
       "webview/context": [
+        {
+          "submenu": "jpexplorer.folderApps",
+          "when": "jpItem && jpItem != 'file' && !jpMulti && jpexplorer.hasFolderApp",
+          "group": "1_open@1"
+        },
         {
           "command": "jpexplorer.openText",
           "when": "jpItem == 'file'",
@@ -299,6 +332,14 @@
         },
         {
           "command": "jpexplorer.copyRelativePath",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.openVidspire",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.openImagespire",
           "when": "false"
         }
       ]

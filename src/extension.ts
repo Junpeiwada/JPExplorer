@@ -3,6 +3,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { readDetails } from "./details";
 import { FileIndex } from "./fileIndex";
+import { ANY_APP_CONTEXT, findApp, FOLDER_APPS, openInApp } from "./folderApps";
 import { GitStatus } from "./git";
 import { Helper } from "./helper";
 import { isMac, platform } from "./platform";
@@ -506,6 +507,15 @@ export function activate(context: vscode.ExtensionContext): void {
     onItem("jpexplorer.openText", (f) => openFile(f, "text", false)),
     ...["openDefaultApp", "openDefaultAppOther"].map((id) => onItem(`jpexplorer.${id}`, (f) => vscode.env.openExternal(vscode.Uri.file(f)))),
     ...["revealFinder", "revealOther"].map((id) => onItem(`jpexplorer.${id}`, (f) => vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(f)))),
+    ...FOLDER_APPS.map(({ name, command }) => onItem(command, async (f) => {
+      try {
+        const app = findApp(name);
+        if (!app) { throw new Error("アプリが見つかりません"); }
+        await openInApp(app, f);
+      } catch (e) {
+        void vscode.window.showErrorMessage(`${name} で開けませんでした: ${path.basename(f)}（${e instanceof Error ? e.message : e}）`);
+      }
+    })),
     onItem("jpexplorer.openTerminal", async (f) => {
       const stat = await vscode.workspace.fs.stat(vscode.Uri.file(f));
       const isDir = (stat.type & vscode.FileType.Directory) !== 0;
@@ -514,7 +524,23 @@ export function activate(context: vscode.ExtensionContext): void {
     onItem("jpexplorer.copyPath", (_, item) => explorer.copyPaths(item, false)),
     onItem("jpexplorer.copyRelativePath", (_, item) => explorer.copyPaths(item, true))
   );
+  if (isMac) {
+    updateFolderApps();
+    // 後から入れたり消したりしたアプリも、ウィンドウに戻ったときに反映する
+    context.subscriptions.push(vscode.window.onDidChangeWindowState((s) => { if (s.focused) { updateFolderApps(); } }));
+  }
   showOnStartup();
+}
+
+/** 入っているアプリの項目だけを、右クリックメニューに出す */
+function updateFolderApps(): void {
+  const set = (key: string, value: boolean) => void vscode.commands.executeCommand("setContext", key, value);
+  const found = FOLDER_APPS.map(({ name, context }) => {
+    const installed = findApp(name) !== undefined;
+    set(context, installed);
+    return installed;
+  });
+  set(ANY_APP_CONTEXT, found.includes(true));
 }
 
 /** VSCode は開き直すと必ず標準エクスプローラーを出すので、設定がオンなら JP Explorer に切り替える。 */
