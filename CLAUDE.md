@@ -4,7 +4,6 @@ JP Explorer: VSCode 標準エクスプローラーの代わりに使う自作拡
 
 ## 最初に読むもの
 
-- [Documents/引き継ぎ.md](Documents/引き継ぎ.md): 今の状態と、ユーザーが望む進め方
 - [Documents/要求仕様.md](Documents/要求仕様.md)
 - [Documents/UI提案.md](Documents/UI提案.md)
 
@@ -20,6 +19,8 @@ npm run install-local  # VSIX を作って手元の VSCode に入れる
 ```
 
 F5 で試すときも、最初に `npm run build-helper` が要る（無いと簡易アイコンになる）。
+
+実際の画面で検証するときは、[引き継ぎ（アーカイブ）](Documents/アーカイブ/引き継ぎ.md) の「検証のこつ」を見る。
 
 ## 構成
 
