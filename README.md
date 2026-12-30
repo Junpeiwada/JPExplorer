@@ -39,6 +39,7 @@
 |---|---|---|
 | `jpexplorer.exclude` | `.git` `node_modules` など | 一覧に出さないフォルダとファイルの名前 |
 | `jpexplorer.markdownPreview` | オン | `.md` をクリックしたとき、プレビューで開く |
+| `jpexplorer.showOnStartup` | オフ | VSCode でフォルダを開いたとき、標準エクスプローラーの代わりに JP Explorer を表示する。サイドバーを閉じていても開く |
 
 ## 制約
 

@@ -2,76 +2,263 @@
   "name": "jpexplorer",
   "displayName": "JP Explorer",
   "description": "常設のファイル名フィルターと Finder 風のアイコン表示を備えた、macOS 用のエクスプローラー。Git の色分け、ドラッグ移動、Cmd+Z での取り消し、プレビューつき。",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "junpeiwada",
   "icon": "images/icon.png",
   "private": true,
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/Junpeiwada/JPExplorer.git" },
-  "engines": { "vscode": "^1.85.0" },
-  "categories": ["Other"],
-  "keywords": ["explorer", "file explorer", "filter", "finder", "icon view", "preview", "macos"],
-  "extensionKind": ["ui"],
-  "activationEvents": [],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Junpeiwada/JPExplorer.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "explorer",
+    "file explorer",
+    "filter",
+    "finder",
+    "icon view",
+    "preview",
+    "macos"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./out/extension.js",
   "contributes": {
     "viewsContainers": {
-      "activitybar": [{ "id": "jpexplorer", "title": "JP Explorer", "icon": "images/activity.svg" }]
+      "activitybar": [
+        {
+          "id": "jpexplorer",
+          "title": "JP Explorer",
+          "icon": "images/activity.svg"
+        }
+      ]
     },
     "views": {
-      "jpexplorer": [{ "type": "webview", "id": "jpexplorer.view", "name": "ファイル", "icon": "images/activity.svg" }]
+      "jpexplorer": [
+        {
+          "type": "webview",
+          "id": "jpexplorer.view",
+          "name": "ファイル",
+          "icon": "images/activity.svg"
+        }
+      ]
     },
     "commands": [
-      { "command": "jpexplorer.focusFilter", "title": "JP Explorer: ファイル名で絞り込む" },
-      { "command": "jpexplorer.openPanel", "title": "エディタ領域に大きく開く", "category": "JP Explorer", "icon": "$(link-external)" },
-      { "command": "jpexplorer.collapseAll", "title": "すべて折りたたむ", "category": "JP Explorer", "icon": "$(collapse-all)" },
-      { "command": "jpexplorer.refresh", "title": "再読み込み", "category": "JP Explorer", "icon": "$(refresh)" },
-      { "command": "jpexplorer.openText", "title": "エディタで開く", "category": "JP Explorer" },
-      { "command": "jpexplorer.openDefaultApp", "title": "Finder と同じアプリで開く", "category": "JP Explorer" },
-      { "command": "jpexplorer.newFile", "title": "新しいファイル…", "category": "JP Explorer" },
-      { "command": "jpexplorer.newFolder", "title": "新しいフォルダ…", "category": "JP Explorer" },
-      { "command": "jpexplorer.rename", "title": "名前を変更… (F2)", "category": "JP Explorer" },
-      { "command": "jpexplorer.duplicate", "title": "複製", "category": "JP Explorer" },
-      { "command": "jpexplorer.trash", "title": "ゴミ箱に入れる (⌘⌫)", "category": "JP Explorer" },
-      { "command": "jpexplorer.revealFinder", "title": "Finder で表示", "category": "JP Explorer" },
-      { "command": "jpexplorer.openTerminal", "title": "ターミナルで開く", "category": "JP Explorer" },
-      { "command": "jpexplorer.copyPath", "title": "パスをコピー", "category": "JP Explorer" },
-      { "command": "jpexplorer.copyRelativePath", "title": "相対パスをコピー", "category": "JP Explorer" }
+      {
+        "command": "jpexplorer.focusFilter",
+        "title": "JP Explorer: ファイル名で絞り込む"
+      },
+      {
+        "command": "jpexplorer.openPanel",
+        "title": "エディタ領域に大きく開く",
+        "category": "JP Explorer",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "jpexplorer.collapseAll",
+        "title": "すべて折りたたむ",
+        "category": "JP Explorer",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "jpexplorer.refresh",
+        "title": "再読み込み",
+        "category": "JP Explorer",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "jpexplorer.openText",
+        "title": "エディタで開く",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.openDefaultApp",
+        "title": "Finder と同じアプリで開く",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.newFile",
+        "title": "新しいファイル…",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.newFolder",
+        "title": "新しいフォルダ…",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.rename",
+        "title": "名前を変更… (F2)",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.duplicate",
+        "title": "複製",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.trash",
+        "title": "ゴミ箱に入れる (⌘⌫)",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.revealFinder",
+        "title": "Finder で表示",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.openTerminal",
+        "title": "ターミナルで開く",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.copyPath",
+        "title": "パスをコピー",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.copyRelativePath",
+        "title": "相対パスをコピー",
+        "category": "JP Explorer"
+      }
     ],
     "keybindings": [
-      { "command": "jpexplorer.focusFilter", "key": "ctrl+alt+e", "mac": "cmd+alt+e" }
+      {
+        "command": "jpexplorer.focusFilter",
+        "key": "ctrl+alt+e",
+        "mac": "cmd+alt+e"
+      }
     ],
     "menus": {
       "view/title": [
-        { "command": "jpexplorer.openPanel", "when": "view == jpexplorer.view", "group": "navigation@1" },
-        { "command": "jpexplorer.refresh", "when": "view == jpexplorer.view", "group": "navigation@2" },
-        { "command": "jpexplorer.collapseAll", "when": "view == jpexplorer.view", "group": "navigation@3" }
+        {
+          "command": "jpexplorer.openPanel",
+          "when": "view == jpexplorer.view",
+          "group": "navigation@1"
+        },
+        {
+          "command": "jpexplorer.refresh",
+          "when": "view == jpexplorer.view",
+          "group": "navigation@2"
+        },
+        {
+          "command": "jpexplorer.collapseAll",
+          "when": "view == jpexplorer.view",
+          "group": "navigation@3"
+        }
       ],
       "webview/context": [
-        { "command": "jpexplorer.openText", "when": "jpItem == 'file'", "group": "1_open@1" },
-        { "command": "jpexplorer.openDefaultApp", "when": "jpItem == 'file'", "group": "1_open@2" },
-        { "command": "jpexplorer.newFile", "when": "jpArea", "group": "2_new@1" },
-        { "command": "jpexplorer.newFolder", "when": "jpArea", "group": "2_new@2" },
-        { "command": "jpexplorer.rename", "when": "jpItem && jpItem != 'root' && !jpMulti", "group": "3_edit@1" },
-        { "command": "jpexplorer.duplicate", "when": "jpItem && jpItem != 'root'", "group": "3_edit@2" },
-        { "command": "jpexplorer.trash", "when": "jpItem && jpItem != 'root'", "group": "3_edit@3" },
-        { "command": "jpexplorer.revealFinder", "when": "jpItem", "group": "4_reveal@1" },
-        { "command": "jpexplorer.openTerminal", "when": "jpItem", "group": "4_reveal@2" },
-        { "command": "jpexplorer.copyPath", "when": "jpItem", "group": "5_copy@1" },
-        { "command": "jpexplorer.copyRelativePath", "when": "jpItem", "group": "5_copy@2" }
+        {
+          "command": "jpexplorer.openText",
+          "when": "jpItem == 'file'",
+          "group": "1_open@1"
+        },
+        {
+          "command": "jpexplorer.openDefaultApp",
+          "when": "jpItem == 'file'",
+          "group": "1_open@2"
+        },
+        {
+          "command": "jpexplorer.newFile",
+          "when": "jpArea",
+          "group": "2_new@1"
+        },
+        {
+          "command": "jpexplorer.newFolder",
+          "when": "jpArea",
+          "group": "2_new@2"
+        },
+        {
+          "command": "jpexplorer.rename",
+          "when": "jpItem && jpItem != 'root' && !jpMulti",
+          "group": "3_edit@1"
+        },
+        {
+          "command": "jpexplorer.duplicate",
+          "when": "jpItem && jpItem != 'root'",
+          "group": "3_edit@2"
+        },
+        {
+          "command": "jpexplorer.trash",
+          "when": "jpItem && jpItem != 'root'",
+          "group": "3_edit@3"
+        },
+        {
+          "command": "jpexplorer.revealFinder",
+          "when": "jpItem",
+          "group": "4_reveal@1"
+        },
+        {
+          "command": "jpexplorer.openTerminal",
+          "when": "jpItem",
+          "group": "4_reveal@2"
+        },
+        {
+          "command": "jpexplorer.copyPath",
+          "when": "jpItem",
+          "group": "5_copy@1"
+        },
+        {
+          "command": "jpexplorer.copyRelativePath",
+          "when": "jpItem",
+          "group": "5_copy@2"
+        }
       ],
       "commandPalette": [
-        { "command": "jpexplorer.openText", "when": "false" },
-        { "command": "jpexplorer.openDefaultApp", "when": "false" },
-        { "command": "jpexplorer.newFile", "when": "false" },
-        { "command": "jpexplorer.newFolder", "when": "false" },
-        { "command": "jpexplorer.rename", "when": "false" },
-        { "command": "jpexplorer.duplicate", "when": "false" },
-        { "command": "jpexplorer.trash", "when": "false" },
-        { "command": "jpexplorer.revealFinder", "when": "false" },
-        { "command": "jpexplorer.openTerminal", "when": "false" },
-        { "command": "jpexplorer.copyPath", "when": "false" },
-        { "command": "jpexplorer.copyRelativePath", "when": "false" }
+        {
+          "command": "jpexplorer.openText",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.openDefaultApp",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.newFile",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.newFolder",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.rename",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.duplicate",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.trash",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.revealFinder",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.openTerminal",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.copyRelativePath",
+          "when": "false"
+        }
       ]
     },
     "configuration": {
@@ -79,14 +266,28 @@
       "properties": {
         "jpexplorer.exclude": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": [".git", "node_modules", ".venv", "venv", "__pycache__", ".DS_Store"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".git",
+            "node_modules",
+            ".venv",
+            "venv",
+            "__pycache__",
+            ".DS_Store"
+          ],
           "description": "表示も検索もしないファイル名・フォルダ名（完全一致）。files.exclude の「**/名前」形式の指定もあわせて効く"
         },
         "jpexplorer.markdownPreview": {
           "type": "boolean",
           "default": true,
           "description": "Markdown をクリックしたとき標準のプレビューで開く（Option+クリックは常に編集画面）"
+        },
+        "jpexplorer.showOnStartup": {
+          "type": "boolean",
+          "default": false,
+          "description": "VSCode でフォルダを開いたとき、標準エクスプローラーの代わりに JP Explorer を表示する（サイドバーを閉じていても開く）"
         }
       }
     }

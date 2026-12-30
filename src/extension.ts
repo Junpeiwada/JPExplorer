@@ -64,7 +64,7 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
       },
     });
     this.disposables.push(
-      vscode.workspace.onDidChangeWorkspaceFolders(() => this.reload()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => { this.updateTitle(); this.reload(); }),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration("jpexplorer.exclude") || e.affectsConfiguration("files.exclude")) { this.reload(); }
       }),
@@ -75,8 +75,14 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
+    this.updateTitle();
     this.attach(view.webview);
     view.onDidDispose(() => { this.detach(view.webview); this.view = undefined; });
+  }
+
+  /** 見出しは VSCode が「JP Explorer: 表示名」の形で作る。変えられるのは表示名だけ。 */
+  private updateTitle(): void {
+    if (this.view) { this.view.title = vscode.workspace.name ?? "ファイル"; }
   }
 
   openPanel(): void {
@@ -505,6 +511,14 @@ export function activate(context: vscode.ExtensionContext): void {
     onItem("jpexplorer.copyPath", (_, item) => explorer.copyPaths(item, false)),
     onItem("jpexplorer.copyRelativePath", (_, item) => explorer.copyPaths(item, true))
   );
+  showOnStartup();
+}
+
+/** VSCode は開き直すと必ず標準エクスプローラーを出すので、設定がオンなら JP Explorer に切り替える。 */
+function showOnStartup(): void {
+  if (!vscode.workspace.workspaceFolders?.length) { return; }
+  if (!vscode.workspace.getConfiguration("jpexplorer").get<boolean>("showOnStartup", false)) { return; }
+  void vscode.commands.executeCommand(`${VIEW_ID}.focus`, { preserveFocus: true });
 }
 
 export function deactivate(): void {}
