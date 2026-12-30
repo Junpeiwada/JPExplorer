@@ -1,4 +1,4 @@
-"""UI提案.md の図（SVG）を作る。使い方: python3 Documents/tools/gen_ui.py"""
+"""UI提案.md の図（SVG）を作る。使い方: python3 Documents/アーカイブ/tools/gen_ui.py"""
 from html import escape
 from pathlib import Path
 

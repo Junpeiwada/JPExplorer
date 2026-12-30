@@ -5,9 +5,9 @@ JP Explorer: VSCode 標準エクスプローラーの代わりに使う自作拡
 ## 最初に読むもの
 
 - [Documents/要求仕様.md](Documents/要求仕様.md)
-- [Documents/UI提案.md](Documents/UI提案.md)
+- [Documents/UI.md](Documents/UI.md): 今の画面の見た目と機能
 
-**UI と仕様は相談して決める。** 見た目や操作を変えるときは、先に SVG の図で案を見せて選んでもらい、決まってから実装する。
+**UI と仕様は相談して決める。** 見た目や操作を変えるときは、先に SVG の図で案を見せて選んでもらい、決まってから実装する。実装したら UI.md と要求仕様も直す。
 
 ## コマンド
 

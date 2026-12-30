@@ -62,7 +62,7 @@ npm test
 npm run install-local  # VSIX を作って手元の VSCode に入れる
 ```
 
-資料: [要求仕様](Documents/要求仕様.md) / [UI 提案](Documents/UI提案.md) / [公開手順](Documents/公開手順.md)
+資料: [要求仕様](Documents/要求仕様.md) / [画面と機能](Documents/UI.md) / [公開手順](Documents/公開手順.md)
 
 ## ライセンス
 
