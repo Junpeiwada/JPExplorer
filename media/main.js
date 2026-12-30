@@ -12,6 +12,13 @@
   const NEW = "\0new";           // 新規作成の名前を書くための仮の行
   // 大きな画面（エディタ領域）かどうか。クリックの意味とプレビューの有無が変わる
   const big = JSON.parse(document.body.dataset.vscodeContext || "{}").jpPlace === "panel";
+  const platform = document.body.dataset.platform, mac = platform === "mac";
+  // 操作に使う修飾キー。macOS は Cmd、ほかは Ctrl（macOS の Ctrl+クリックは右クリックになる）
+  const mod = (e) => mac ? e.metaKey : e.ctrlKey;
+  const plain = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
+  // Windows の Shift+Delete は「完全に削除」の意味なので、受け付けない
+  const isTrashKey = (e) => mac ? e.metaKey && e.key === "Backspace" : e.key === "Delete" && plain(e);
+  const isUpKey = (e) => e.key === "ArrowUp" && (mac ? e.metaKey : e.altKey && !e.ctrlKey && !e.metaKey);
   const THUMB = /\.(png|jpe?g|gif|webp|heic|heif|avif|tiff?|bmp|svg|psd|ico|arw|dng|cr[23]|nef|raf|mp4|mov|m4v|avi|pdf|pptx?|docx?|xlsx?|key|pages|numbers|stl|obj|usdz)$/i;
 
   const model = new Model();
@@ -524,7 +531,7 @@
   }
 
   function checkName() {
-    const error = nameError(field.value.trim(), model.children.get(editing.parent) || [], editing.node);
+    const error = nameError(field.value.trim(), model.children.get(editing.parent) || [], editing.node, platform === "windows");
     // 書き始める前から「入力してください」とは言わない
     const shown = field.value ? error : "";
     field.classList.toggle("bad", !!shown);
@@ -601,14 +608,14 @@
     const i = indexOf(el.dataset.key), item = items[i];
     if (!item || item.node.key === NEW) return;
     // 複数を選ぶ操作では、開いたりフォルダを開閉したりしない
-    if (e.metaKey || e.shiftKey) {
+    if (mod(e) || e.shiftKey) {
       const key = item.node.key;
       dropHidden();
       // 一番上のフォルダは、複数の選択に入れない
       if (!movable(key)) sel.single(key);
       else {
         sel.prune(movable);
-        if (e.shiftKey) sel.range(order(sel.anchor, key), key, e.metaKey);
+        if (e.shiftKey) sel.range(order(sel.anchor, key), key, mod(e));
         else sel.toggle(key);
       }
       save();
@@ -638,6 +645,21 @@
   });
   list.addEventListener("scroll", draw);
 
+  // 取り消しのキーを VSCode にも渡すと、開いているエディタの取り消しが同時に動き、
+  // 戻したはずの名前の変更などが勝手に復活する。どこに焦点があっても、ここで受け切る
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229 || !mod(e) || (mac ? e.ctrlKey : e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    const redo = key === "z" ? e.shiftKey : !mac && key === "y" && !e.shiftKey;
+    if (key !== "z" && !redo) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // 入力欄では文字に対する操作にする
+    if (e.target === input || e.target === field) document.execCommand(redo ? "redo" : "undo");
+    // ファイル操作のやり直しは無い。押し続けで何度も取り消さない
+    else if (!redo && !e.repeat && !display.isOpen && !drag.active) operate({ type: "undo" });
+  }, true);
+
   document.addEventListener("keydown", (e) => {
     if (e.isComposing || e.keyCode === 229) return; // 日本語の変換中
     // 「表示」の小窓を開いている間は、一覧のキー操作（ゴミ箱を含む）を受け付けない
@@ -645,20 +667,16 @@
     if (e.target === field) return;
     const typing = document.activeElement === input;
     const busy = drag.active; // ドラッグ中は、ファイルを変える操作を受け付けない
-    const command = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey ? e.key.toLowerCase() : "";
-    // プレビュー欄を読んでいる間は、Esc と取り消し以外を一覧に効かせない（文字の選択とコピーはそのまま）
-    if (pane.contains(e.target) && e.key !== "Escape" && command !== "z") return;
-    // 入力欄の Cmd+Z と Cmd+A は、文字に対する操作のままにする
-    if (command === "z" || command === "a") {
-      if (typing) return;
+    const command = mod(e) && !(mac ? e.ctrlKey : e.metaKey) && !e.altKey && !e.shiftKey ? e.key.toLowerCase() : "";
+    // プレビュー欄を読んでいる間は、Esc 以外を一覧に効かせない（文字の選択とコピーはそのまま）
+    if (pane.contains(e.target) && e.key !== "Escape") return;
+    if (command === "a") {
+      if (typing) return; // 入力欄では文字の全選択のまま
       e.preventDefault();
+      e.stopPropagation(); // VSCode に渡すと、エディタの全選択になることがある
       if (busy) return;
-      // 押し続けで何度も取り消さない
-      if (command === "z") { if (!e.repeat) operate({ type: "undo" }); }
-      else {
-        const all = order();
-        if (all.length) { sel.all(all); save(); draw(); }
-      }
+      const all = order();
+      if (all.length) { sel.all(all); save(); draw(); }
       return;
     }
     if (document.activeElement === size) return;
@@ -668,8 +686,8 @@
     // 小窓やドラッグを Esc で閉じて押し続けても、絞り込みまで消さない
     if (e.key === "Escape") { if (!e.repeat) clearFilter(); }
     else if (e.key === "F2") { if (!busy && sel.keys.size === 1 && shownKeys().has(sel.focus)) startEdit("rename"); }
-    else if (e.metaKey && e.key === "Backspace" && !typing) { if (!busy && !e.repeat) trash(); }
-    else if (e.metaKey && e.key === "ArrowUp" && grid) goUp();
+    else if (isTrashKey(e) && !typing) { if (!busy && !e.repeat) trash(); }
+    else if (isUpKey(e) && grid) goUp();
     else if (e.metaKey || e.ctrlKey) return;
     else if (e.key === "ArrowDown") move(layout.cols);
     else if (e.key === "ArrowUp") move(-layout.cols);

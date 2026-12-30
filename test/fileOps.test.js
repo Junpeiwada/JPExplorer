@@ -13,6 +13,12 @@ test("別の場所を指す名前や空の名前を受け付けない", () => {
   for (const ok of ["メモ.md", ".env", "a b", "..a"]) assert.equal(isValidName(ok), true);
 });
 
+test("Windows で使えない名前を受け付けない", () => {
+  for (const bad of ["a:b", "a?", "a*b", 'a"', "a|b", "<a>", "a\\b", "a\t", "a.", "a ", "CON", "nul.txt", "com1", "LPT9.log"]) assert.equal(isValidName(bad, true), false, bad);
+  for (const ok of ["メモ.md", ".env", "console.log", "com10", "あ".repeat(200)]) assert.equal(isValidName(ok, true), true, ok);
+  for (const ok of ["a:b", "a?", "CON", "a."]) assert.equal(isValidName(ok, false), true, ok);
+});
+
 test("新規作成は既にあるものを上書きしない", () => inTemp(async (at) => {
   fs.writeFileSync(at("a.txt"), "中身");
   await assert.rejects(create(at("a.txt"), "file"), { code: "EEXIST" });

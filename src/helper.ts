@@ -1,6 +1,7 @@
 import { ChildProcess, spawn } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
+import { isMac } from "./platform";
 
 const IMAGE_TIMEOUT_MS = 15000;
 const TRASH_TIMEOUT_MS = 60000;
@@ -94,7 +95,7 @@ export class Helper {
   private trashQueue: Promise<unknown> = Promise.resolve();
 
   constructor(file: string, private readonly trashTimeoutMs = TRASH_TIMEOUT_MS) {
-    this.available = process.platform === "darwin" && fs.existsSync(file);
+    this.available = isMac && fs.existsSync(file);
     this.images = new Channel(file);
     this.trasher = new Channel(file);
   }

@@ -1,8 +1,8 @@
 {
   "name": "jpexplorer",
   "displayName": "JP Explorer",
-  "description": "常設のファイル名フィルターと Finder 風のアイコン表示を備えた、macOS 用のエクスプローラー。Git の色分け、ドラッグ移動、Cmd+Z での取り消し、プレビューつき。",
-  "version": "0.2.1",
+  "description": "常設のファイル名フィルターと Finder 風のアイコン表示を備えた、macOS / Windows 用のエクスプローラー。Git の色分け、ドラッグ移動、Cmd+Z での取り消し、プレビューつき。",
+  "version": "0.2.2",
   "publisher": "junpeiwada",
   "icon": "images/icon.png",
   "private": true,
@@ -87,6 +87,11 @@
         "category": "JP Explorer"
       },
       {
+        "command": "jpexplorer.openDefaultAppOther",
+        "title": "既定のアプリで開く",
+        "category": "JP Explorer"
+      },
+      {
         "command": "jpexplorer.newFile",
         "title": "新しいファイル…",
         "category": "JP Explorer"
@@ -112,8 +117,18 @@
         "category": "JP Explorer"
       },
       {
+        "command": "jpexplorer.trashOther",
+        "title": "ゴミ箱に入れる (Delete)",
+        "category": "JP Explorer"
+      },
+      {
         "command": "jpexplorer.revealFinder",
         "title": "Finder で表示",
+        "category": "JP Explorer"
+      },
+      {
+        "command": "jpexplorer.revealOther",
+        "title": "エクスプローラーで表示",
         "category": "JP Explorer"
       },
       {
@@ -165,7 +180,12 @@
         },
         {
           "command": "jpexplorer.openDefaultApp",
-          "when": "jpItem == 'file'",
+          "when": "jpItem == 'file' && isMac",
+          "group": "1_open@2"
+        },
+        {
+          "command": "jpexplorer.openDefaultAppOther",
+          "when": "jpItem == 'file' && !isMac",
           "group": "1_open@2"
         },
         {
@@ -190,12 +210,22 @@
         },
         {
           "command": "jpexplorer.trash",
-          "when": "jpItem && jpItem != 'root'",
+          "when": "jpItem && jpItem != 'root' && isMac",
+          "group": "3_edit@3"
+        },
+        {
+          "command": "jpexplorer.trashOther",
+          "when": "jpItem && jpItem != 'root' && !isMac",
           "group": "3_edit@3"
         },
         {
           "command": "jpexplorer.revealFinder",
-          "when": "jpItem",
+          "when": "jpItem && isMac",
+          "group": "4_reveal@1"
+        },
+        {
+          "command": "jpexplorer.revealOther",
+          "when": "jpItem && !isMac",
           "group": "4_reveal@1"
         },
         {
@@ -224,6 +254,10 @@
           "when": "false"
         },
         {
+          "command": "jpexplorer.openDefaultAppOther",
+          "when": "false"
+        },
+        {
           "command": "jpexplorer.newFile",
           "when": "false"
         },
@@ -244,7 +278,15 @@
           "when": "false"
         },
         {
+          "command": "jpexplorer.trashOther",
+          "when": "false"
+        },
+        {
           "command": "jpexplorer.revealFinder",
+          "when": "false"
+        },
+        {
+          "command": "jpexplorer.revealOther",
           "when": "false"
         },
         {
@@ -282,7 +324,7 @@
         "jpexplorer.markdownPreview": {
           "type": "boolean",
           "default": true,
-          "description": "Markdown をクリックしたとき標準のプレビューで開く（Option+クリックは常に編集画面）"
+          "description": "Markdown をクリックしたとき標準のプレビューで開く（Option（Windows は Alt）+クリックは常に編集画面）"
         },
         "jpexplorer.showOnStartup": {
           "type": "boolean",
@@ -299,7 +341,9 @@
     "test": "npm run compile && node --test test/*.test.js",
     "vscode:prepublish": "npm run compile && npm run build-helper",
     "package": "vsce package",
-    "publish": "vsce publish --target darwin-arm64 darwin-x64",
+    "publish": "npm run publish:mac && npm run publish:windows",
+    "publish:mac": "vsce publish --target darwin-arm64 darwin-x64",
+    "publish:windows": "{ cat .vscodeignore; echo 'bin/**'; } > node_modules/.windows-ignore && vsce publish --target win32-x64 win32-arm64 --ignoreFile node_modules/.windows-ignore",
     "install-local": "npm run package && \"$(command -v code || echo '/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code')\" --install-extension jpexplorer-$npm_package_version.vsix --force && echo \"✅ インストール完了。Developer: Reload Window で有効になります。\""
   },
   "devDependencies": {

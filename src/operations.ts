@@ -5,7 +5,8 @@ import { DirEntry, FileIndex } from "./fileIndex";
 import { create, duplicate, foldName, isTaken, isValidName, lstatIfExists, planMove } from "./fileOps";
 import { Helper } from "./helper";
 import type { Move } from "./messages";
-import { UndoStack, UndoStep } from "./undo";
+import { isMac, UNDO_KEY } from "./platform";
+import { UndoEntry, UndoStack, UndoStep } from "./undo";
 
 export interface Host {
   index(): FileIndex | undefined;
@@ -48,6 +49,8 @@ interface Item { key: string; path: string }
 export class Operations {
   private readonly undoStack: UndoStack;
   private queue: Promise<unknown> = Promise.resolve();
+  /** 最後の操作が、ここからは戻せない削除だったときの呼び名 */
+  private unrestorable: string | undefined;
 
   constructor(private readonly helper: Helper, private readonly host: Host) {
     this.undoStack = new UndoStack({
@@ -58,6 +61,7 @@ export class Operations {
         await fs.promises.rename(from, to);
       },
       trash: async (target) => {
+        if (!isMac) { await trashByVSCode(target); return; }
         if (!this.helper.available) { throw new Error("補助プログラムがないためゴミ箱を使えません。何も消していません"); }
         try { await this.helper.trash(target); } catch (e) {
           // 返事が無くても実際には入っていることがある。無くなっていれば一覧に反映させる
@@ -95,7 +99,7 @@ export class Operations {
       if (old === name) { return; }
       const target = path.join(path.dirname(source), name);
       await moveOne(source, target);
-      this.undoStack.push({ label: `「${old}」の名前の変更`, steps: [{ kind: "move", from: source, to: target }] });
+      this.remember({ label: `「${old}」の名前の変更`, steps: [{ kind: "move", from: source, to: target }] });
       const parent = parentOf(key), to = `${parent}/${name}`;
       this.reflect(webview, [{ from: key, to }], [parent], [to]);
     }));
@@ -115,14 +119,14 @@ export class Operations {
       for (const { from, to } of plan) {
         try { await moveOne(from, to); } catch (e) {
           failure = `「${path.basename(from)}」: ${reasonOf(e)}`
-            + (moves.length ? `。${moves.length} 個は移動しました（⌘Z で戻せます）` : "");
+            + (moves.length ? `。${moves.length} 個は移動しました（${UNDO_KEY} で戻せます）` : "");
           break;
         }
         steps.push({ kind: "move", from, to });
         moves.push({ from: keyOf.get(from)!, to: `${dest}/${path.basename(to)}` });
       }
       if (plan.length) {
-        this.undoStack.push({ label: labelOf(plan.slice(0, steps.length).map((m) => m.from), "移動"), steps });
+        this.remember({ label: labelOf(plan.slice(0, steps.length).map((m) => m.from), "移動"), steps });
         this.reflect(webview, moves, [dest, ...plan.map((m) => parentOf(keyOf.get(m.from)!))], moves.map((m) => m.to));
       }
       if (failure) { throw new Error(failure); }
@@ -157,7 +161,7 @@ export class Operations {
     const unchanged = this.sameFolders();
     let items: Item[] = [];
     /** 確認した時の実体。確認のあいだに入れ替わった別のものを消さないために控える */
-    let seen: (fs.Stats | undefined)[] = [];
+    let seen: (fs.BigIntStats | undefined)[] = [];
     await attempt("ゴミ箱に入れられませんでした", async () => {
       const found = topmost(this.items(keys, true));
       seen = await Promise.all(found.map((i) => lstatIfExists(i.path)));
@@ -172,7 +176,7 @@ export class Operations {
     const answer = await vscode.window.showWarningMessage(`${what}をゴミ箱に入れますか？`, {
       modal: true,
       detail: (unsaved ? "保存していない変更があるファイルは、エディタは開いたまま残ります。\n" : "")
-        + (this.helper.available ? "⌘Z で元に戻せます。" : "Finder のゴミ箱から元に戻せます。"),
+        + (this.helper.available ? `${UNDO_KEY} で元に戻せます。` : isMac ? "Finder のゴミ箱から元に戻せます。" : "元に戻すときは、ゴミ箱を開いて戻してください。"),
     }, button);
     if (answer !== button) { return; }
 
@@ -190,16 +194,17 @@ export class Operations {
             // 失敗しても別の方法で消し直さない（実際には入っていることがある）
             steps.push({ kind: "trash", from: item.path, to: await this.helper.trash(item.path) });
           } else {
-            await vscode.workspace.fs.delete(vscode.Uri.file(item.path), { recursive: true, useTrash: true });
+            await trashByVSCode(item.path);
           }
           removed.push(item.path);
         } catch (e) {
           failure = `「${name}」: ${reasonOf(e)}` + (removed.length
-            ? `。${removed.length} 個はゴミ箱に入れました${steps.length ? "（⌘Z で戻せます）" : ""}` : "");
+            ? `。${removed.length} 個はゴミ箱に入れました${steps.length ? "（${UNDO_KEY} で戻せます）" : ""}` : "");
           break;
         }
       }
-      this.undoStack.push({ label: labelOf(removed, "削除"), steps });
+      this.remember({ label: labelOf(removed, "削除"), steps });
+      if (removed.length && !steps.length) { this.unrestorable = labelOf(removed, "削除"); }
       this.reflect(undefined, [], items.map((i) => parentOf(i.key)), []);
       await closeTabs(removed);
       if (failure) { throw new Error(failure); }
@@ -208,6 +213,12 @@ export class Operations {
 
   async undo(webview: vscode.Webview): Promise<void> {
     await this.serial(() => attempt("取り消せませんでした", async () => {
+      if (this.unrestorable) {
+        // 黙って1つ前の操作を取り消すと、削除が戻ったと取り違える
+        const label = this.unrestorable;
+        this.unrestorable = undefined;
+        throw new Error(`${label}はここからは戻せません。ゴミ箱を開いて戻してください。もう一度押すと、その前の操作を取り消します`);
+      }
       const done = await this.undoStack.undo();
       if (!done) {
         void vscode.window.setStatusBarMessage("取り消せる操作はありません", 3000);
@@ -258,8 +269,13 @@ export class Operations {
 
   /** 作ったものを記録する。ゴミ箱が使えないと取り消せず、それより古い記録も戻せなくなるので積まない */
   private record(label: string, files: string[]): void {
-    if (!this.helper.available) { return; }
-    this.undoStack.push({ label, steps: files.map((file) => ({ kind: "create", path: file })) });
+    if (isMac && !this.helper.available) { return; }
+    this.remember({ label, steps: files.map((file) => ({ kind: "create", path: file })) });
+  }
+
+  private remember(entry: UndoEntry): void {
+    if (entry.steps.length) { this.unrestorable = undefined; }
+    this.undoStack.push(entry);
   }
 
   private reflect(webview: vscode.Webview | undefined, moves: Move[], dirs: string[], select: string[]): void {
@@ -292,6 +308,9 @@ function topmost(items: Item[]): Item[] {
 
 const labelOf = (files: string[], what: string) =>
   files.length === 1 ? `「${path.basename(files[0])}」の${what}` : `${files.length} 個の${what}`;
+
+/** 入った先は分からないので、取り消しでは戻せない */
+const trashByVSCode = (file: string) => vscode.workspace.fs.delete(vscode.Uri.file(file), { recursive: true, useTrash: true });
 
 /** 上書きせずに動かす。実際に動いていなければ投げる */
 async function moveOne(from: string, to: string): Promise<void> {

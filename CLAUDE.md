@@ -32,6 +32,7 @@ F5 で試すときも、最初に `npm run build-helper` が要る（無いと�
 - `src/git.ts`: VSCode の Git 拡張から変更の状態を受け取る
 - `src/details.ts` / `src/preview.ts`: 更新日と大きさ、プレビューの中身を読む
 - `src/helper.ts`: 補助プログラムの起動とやり取り（アイコン・サムネイル・ゴミ箱）
+- `src/platform.ts`: OS の判定。Webview には `data-platform` で渡す
 - `src/icons.ts`: PNG のキャッシュ
 - `helper/main.swift`: macOS のアイコンと Quick Look のサムネイルを PNG にする。ゴミ箱へ入れて、入った先を返す
 - `media/model.js`: 絞り込みと表示行の計算（画面に依存しない。テストあり）

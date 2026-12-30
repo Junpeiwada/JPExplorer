@@ -210,11 +210,16 @@
     return out;
   }
 
-  /** 入力中の名前の問題点。なければ ""。macOS に合わせ、大文字と小文字の違いは同じ名前とみなす */
-  function nameError(name, siblings, self) {
+  /** 入力中の名前の問題点。なければ ""。macOS に合わせ、大文字と小文字の違いは同じ名前とみなす。拡張側の isValidName と同じ決まりにする */
+  function nameError(name, siblings, self, windows = false) {
     if (!name) return "名前を入力してください";
     if (name === "." || name === ".." || name.includes("/")) return "この名前は使えません（/ は使えません）";
-    if (new TextEncoder().encode(name).length > 255) return "名前が長すぎます";
+    if (windows) {
+      if (/[<>:"\\|?*\x00-\x1f]/.test(name)) return '名前に \\ : * ? " < > | は使えません';
+      if (/[. ]$/.test(name)) return "名前の最後に . や空白は使えません";
+      if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])\s*(\.|$)/i.test(name)) return "この名前は Windows が使うため付けられません";
+    }
+    if ((windows ? name.length : new TextEncoder().encode(name).length) > 255) return "名前が長すぎます";
     const search = normalize(name);
     return siblings.some((n) => n !== self && n.search === search) ? "同じ名前のものが既にあります" : "";
   }

@@ -58,6 +58,11 @@ test("入力中の名前の問題を見つける", () => {
   assert.match(nameError("README.md", siblings), /既に/);
   assert.match(nameError("か\u3099.txt", siblings), /既に/);
   assert.equal(nameError("README.md", siblings, siblings[0]), "");
+  for (const bad of ["a:b", "a\\b", "a.", "CON", "nul.txt"]) {
+    assert.notEqual(nameError(bad, siblings, undefined, true), "", bad);
+    assert.equal(nameError(bad, siblings), "", bad);
+  }
+  assert.equal(nameError("あ".repeat(200), siblings, undefined, true), "");
 });
 
 // ---- 並べ替え ----

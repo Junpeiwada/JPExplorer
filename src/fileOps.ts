@@ -1,10 +1,13 @@
 import * as fs from "fs";
 import * as path from "path";
+import { isWindows } from "./platform";
 
-/** 1つの名前として使えるか。別のフォルダを指す書き方は受け付けない */
-export function isValidName(name: unknown): name is string {
-  return typeof name === "string" && name.trim() !== "" && name !== "." && name !== ".." && !/[/\0]/.test(name)
-    && Buffer.byteLength(name) <= 255;
+/** 1つの名前として使えるか。別のフォルダを指す書き方は受け付けない。画面側の nameError と同じ決まりにする */
+export function isValidName(name: unknown, windows = isWindows): name is string {
+  if (typeof name !== "string" || name.trim() === "" || name === "." || name === ".." || /[/\0]/.test(name)) { return false; }
+  if (!windows) { return Buffer.byteLength(name) <= 255; }
+  // 「:」は別のデータの指定に、末尾の「.」と空白は無い名前に、予約名は機器の指定に化ける
+  return name.length <= 255 && !/[<>:"\\|?*\x00-\x1f]|[. ]$/.test(name) && !/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])\s*(\.|$)/i.test(name);
 }
 
 /** 同じ場所に同じ名前があれば失敗する（上書きしない） */
@@ -18,21 +21,23 @@ export function foldName(name: string): string {
   return name.normalize("NFC").toUpperCase().toLowerCase();
 }
 
-const isSame = (a: fs.Stats, b: fs.Stats) => a.ino === b.ino && a.dev === b.dev;
+// Windows のファイル番号は number では丸められて別のものと重なるので、bigint で読む
+const BIG = { bigint: true } as const;
+const isSame = (a: fs.BigIntStats, b: fs.BigIntStats) => a.ino === b.ino && a.dev === b.dev;
 
 /** target に source とは別のものがあるか。大文字と小文字だけの変更では同じものを指すので false */
 export async function isTaken(source: string, target: string): Promise<boolean> {
   const there = await lstatIfExists(target);
   if (!there) { return false; }
-  const self = await fs.promises.lstat(source);
+  const self = await fs.promises.lstat(source, BIG);
   if (!isSame(there, self) || foldName(path.basename(source)) !== foldName(path.basename(target))) { return true; }
   // 別のフォルダにある同じ名前のハードリンクは、別のものとして扱う
-  return !isSame(await fs.promises.stat(path.dirname(source)), await fs.promises.stat(path.dirname(target)));
+  return !isSame(await fs.promises.stat(path.dirname(source), BIG), await fs.promises.stat(path.dirname(target), BIG));
 }
 
 /** 無いときだけ undefined。権限などの失敗は「無い」と取り違えないよう、そのまま投げる */
-export async function lstatIfExists(file: string): Promise<fs.Stats | undefined> {
-  try { return await fs.promises.lstat(file); } catch (e) {
+export async function lstatIfExists(file: string): Promise<fs.BigIntStats | undefined> {
+  try { return await fs.promises.lstat(file, BIG); } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "ENOTDIR") { return undefined; }
     const reason = e instanceof Error ? e.message : String(e);
@@ -45,12 +50,12 @@ export async function lstatIfExists(file: string): Promise<fs.Stats | undefined>
  * 既に destDir の直下にあるものは結果から除く
  */
 export async function planMove(sources: string[], destDir: string): Promise<{ from: string; to: string }[]> {
-  const dest = await fs.promises.stat(destDir).catch(() => undefined);
+  const dest = await fs.promises.stat(destDir, BIG).catch(() => undefined);
   if (!dest?.isDirectory()) { throw new Error(`移動先のフォルダ「${path.basename(destDir)}」がありません`); }
   // 自分の中かどうかは、リンクをたどった実際の親をさかのぼって調べる（文字列の比較では大文字小文字などですり抜ける）
-  const ancestors: fs.Stats[] = [];
+  const ancestors: fs.BigIntStats[] = [];
   for (let dir = await fs.promises.realpath(destDir); ; dir = path.dirname(dir)) {
-    ancestors.push(await fs.promises.stat(dir));
+    ancestors.push(await fs.promises.stat(dir, BIG));
     if (dir === path.dirname(dir)) { break; }
   }
   const existing = new Set((await fs.promises.readdir(destDir)).map(foldName));
@@ -60,7 +65,7 @@ export async function planMove(sources: string[], destDir: string): Promise<{ fr
     const name = path.basename(from);
     const self = await lstatIfExists(from);
     if (!self) { throw new Error(`「${name}」が見つかりません`); }
-    if (isSame(await fs.promises.stat(path.dirname(from)), dest)) { continue; }
+    if (isSame(await fs.promises.stat(path.dirname(from), BIG), dest)) { continue; }
     // 別のボリュームへは VSCode が「複製して元を削除」になり、シンボリックリンクが消えたり実体に変わったりする
     if (self.dev !== dest.dev) { throw new Error(`「${name}」は別のディスクにあるため移動できません`); }
     if (self.isDirectory() && ancestors.some((a) => isSame(a, self))) {

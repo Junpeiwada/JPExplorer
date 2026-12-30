@@ -19,7 +19,7 @@ export interface UndoIO {
 /** moves は実際に動いた分（移動も復元も）、removed はゴミ箱に入れた分 */
 export interface UndoDone { label: string; moves: { from: string; to: string }[]; removed: string[]; error?: Error }
 
-type Identity = { dev: number; ino: number };
+type Identity = { dev: bigint; ino: bigint };
 
 export class UndoStack {
   /** ゴミ箱に入れたもの・作ったものの実体。同じ名前の別のものを動かさないために控える */
@@ -37,7 +37,7 @@ export class UndoStack {
       // move は控えない。置き換えて保存する編集ソフトを使うと実体が変わり、正しい対象まで拒んでしまう
       if (step.kind === "move") { continue; }
       try {
-        const { dev, ino } = fs.lstatSync(sourceOf(step));
+        const { dev, ino } = fs.lstatSync(sourceOf(step), { bigint: true });
         this.identities.set(step, { dev, ino });
       } catch { /* 取れなければ、入れ替わりは調べない */ }
     }

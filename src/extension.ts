@@ -5,6 +5,7 @@ import { readDetails } from "./details";
 import { FileIndex } from "./fileIndex";
 import { GitStatus } from "./git";
 import { Helper } from "./helper";
+import { platform } from "./platform";
 import { Icons } from "./icons";
 import type { EditKind, FromWebview, GitLetter, OpenMode, PreviewData, PreviewInfo, ToWebview } from "./messages";
 import { listedPath, Operations } from "./operations";
@@ -156,7 +157,7 @@ class Explorer implements vscode.WebviewViewProvider, vscode.Disposable {
   copyPaths(item: MenuItem, relative: boolean): Thenable<void> {
     const lines = this.targets(item).flatMap((key) => {
       const file = this.pathOf(key);
-      return file === undefined ? [] : [relative ? key.split("/").slice(1).join("/") : file];
+      return file === undefined ? [] : [relative ? key.split("/").slice(1).join(path.sep) : file];
     });
     return vscode.env.clipboard.writeText(lines.join("\n"));
   }
@@ -458,7 +459,7 @@ function html(webview: vscode.Webview, media: vscode.Uri, place: Place): string 
 <html lang="ja"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 ${["main", "display", "preview", "drag"].map((n) => `<link rel="stylesheet" href="${uri(`${n}.css`)}">`).join("\n")}</head>
-<body data-vscode-context='{"preventDefaultContextMenuItems": true, "jpPlace": "${place}"}'>
+<body data-vscode-context='{"preventDefaultContextMenuItems": true, "jpPlace": "${place}"}' data-platform="${platform}">
 <header>
   <div class="search">
     <svg viewBox="0 0 16 16"><circle cx="6.500" cy="6.500" r="4.500"/><path d="M10 10l4 4"/></svg>
@@ -499,10 +500,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("jpexplorer.newFolder", (item) => explorer.startEdit("dir", item)),
     vscode.commands.registerCommand("jpexplorer.rename", (item) => explorer.startEdit("rename", item)),
     onItem("jpexplorer.duplicate", (_, item) => explorer.duplicate(item)),
-    onItem("jpexplorer.trash", (_, item) => explorer.trash(item)),
+    // 「…Other」は macOS 以外で出す項目。動きは同じで、メニューの名前だけが違う
+    ...["trash", "trashOther"].map((id) => onItem(`jpexplorer.${id}`, (_, item) => explorer.trash(item))),
     onItem("jpexplorer.openText", (f) => openFile(f, "text", false)),
-    onItem("jpexplorer.openDefaultApp", (f) => vscode.env.openExternal(vscode.Uri.file(f))),
-    onItem("jpexplorer.revealFinder", (f) => vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(f))),
+    ...["openDefaultApp", "openDefaultAppOther"].map((id) => onItem(`jpexplorer.${id}`, (f) => vscode.env.openExternal(vscode.Uri.file(f)))),
+    ...["revealFinder", "revealOther"].map((id) => onItem(`jpexplorer.${id}`, (f) => vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(f)))),
     onItem("jpexplorer.openTerminal", async (f) => {
       const stat = await vscode.workspace.fs.stat(vscode.Uri.file(f));
       const isDir = (stat.type & vscode.FileType.Directory) !== 0;
